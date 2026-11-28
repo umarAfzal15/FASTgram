@@ -1,5 +1,6 @@
-#include"ChatManager.h"
-ChatManager::ChatManager(int botUserId):nextMessageId(1),botUserId(botUserId){}
+#include "ChatManager.h"
+
+ChatManager::ChatManager(int botUserId) : nextMessageId(1), botUserId(botUserId) {}
 
 ChatManager::~ChatManager() {
     for (int i = 0; i < (int)messages.size(); i++) {
@@ -129,4 +130,26 @@ std::vector<int> ChatManager::getMessageRequestPartners(int userId, const Social
         }
     }
     return requests;
+}
+
+const std::vector<Message*>& ChatManager::getAllMessages() const {
+    return messages;
+}
+
+void ChatManager::addLoadedMessage(Message* msg) {
+    if (msg == nullptr) {
+        return;
+    }
+    messages.push_back(msg);
+    if (msg->getId() >= nextMessageId) {
+        nextMessageId = msg->getId() + 1;
+    }
+}
+
+void ChatManager::clearAll() {
+    for (int i = 0; i < (int)messages.size(); i++) {
+        delete messages[i];
+    }
+    messages.clear();
+    nextMessageId = 1;
 }

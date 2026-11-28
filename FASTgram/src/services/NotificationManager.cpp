@@ -85,3 +85,22 @@ void NotificationManager::clearForUser(int userId) {
 	}
 	count = writeIdx;
 }
+
+// Append to NotificationManager.cpp
+int NotificationManager::getTotalCount() const {
+	return count;
+}
+
+Notification* NotificationManager::getAt(int index) const {
+	if (index < 0 || index >= count) {
+		return nullptr;
+	}
+	return list[index];
+}
+
+void NotificationManager::clearAll() {
+	for (int i = 0; i < count; i++) {
+		delete list[i];
+	}
+	count = 0;
+}

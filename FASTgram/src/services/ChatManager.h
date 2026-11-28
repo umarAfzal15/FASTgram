@@ -9,16 +9,14 @@
 
 class ChatManager {
 private:
-
 	std::vector<Message*> messages;
 	int nextMessageId;
 	int botUserId;
 	void triggerBotReply(int userId, const std::string& userText, const std::string& timestamp);
 
 public:
-
 	ChatManager(int botUserId = 999);
-	~ChatManager();//destructor sath hi likhdia
+	~ChatManager();
 
 	void sendTextMessage(int senderId, int receiverId, const std::string& timestamp, const std::string& text);
 	void sendPhotoMessage(int senderId, int receiverId, const std::string& timestamp, const std::string& imagePath);
@@ -31,7 +29,8 @@ public:
 
 	std::vector<int> getInboxPartners(int userId, const SocialGraph& graph) const;
 	std::vector<int> getMessageRequestPartners(int userId, const SocialGraph& graph) const;
+
+	const std::vector<Message*>& getAllMessages() const;
+	void addLoadedMessage(Message* msg);
+	void clearAll();
 };
-
-
-

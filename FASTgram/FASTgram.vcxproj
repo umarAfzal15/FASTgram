@@ -182,7 +182,10 @@
     <ClCompile Include="src\models\UndoAction.cpp" />
     <ClCompile Include="src\services\ChatManager.cpp" />
     <ClCompile Include="src\services\FileManager.cpp" />
+    <ClCompile Include="src\services\FollowingOnlyFilter.cpp" />
     <ClCompile Include="src\services\ImageStore.cpp" />
+    <ClCompile Include="src\services\MostLikedSorter.cpp" />
+    <ClCompile Include="src\services\NewestFirstSorter.cpp" />
     <ClCompile Include="src\services\NotificationManager.cpp" />
     <ClCompile Include="src\services\PostManager.cpp" />
     <ClCompile Include="src\services\SearchEngine.cpp" />
@@ -255,8 +258,12 @@
     <ClInclude Include="src\models\TextPost.h" />
     <ClInclude Include="src\models\UndoAction.h" />
     <ClInclude Include="src\services\ChatManager.h" />
+    <ClInclude Include="src\services\FeedSorter.h" />
     <ClInclude Include="src\services\FileManager.h" />
+    <ClInclude Include="src\services\FollowingOnlyFilter.h" />
     <ClInclude Include="src\services\ImageStore.h" />
+    <ClInclude Include="src\services\MostLikedSorter.h" />
+    <ClInclude Include="src\services\NewestFirstSorter.h" />
     <ClInclude Include="src\services\NotificationManager.h" />
     <ClInclude Include="src\services\PostManager.h" />
     <ClInclude Include="src\services\SearchEngine.h" />

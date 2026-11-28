@@ -1,3 +1,4 @@
+// NotificationManager.h
 #pragma once
 #include "../models/Notification.h"
 
@@ -10,13 +11,16 @@ private:
 	void resize();
 
 public:
-	NotificationManager();//defualt cons
-	~NotificationManager();//detsurctor
+	NotificationManager();
+	~NotificationManager();
 
 	void addNotification(Notification* notif);
-	Notification** getForUser(int userId, int& outCount)const;
-	int getUnreadCount(int userId)const;
-	void markAllRead(int userId);//doesnt return nything
+	Notification** getForUser(int userId, int& outCount) const;
+	int getUnreadCount(int userId) const;
+	void markAllRead(int userId);
 	void clearForUser(int userId);
 
+	int getTotalCount() const;
+	Notification* getAt(int index) const;
+	void clearAll();
 };
