@@ -9,7 +9,7 @@
 // Services
 #include "../../services/UserManager.h"
 #include "../../services/ImageStore.h"
-// #include "../../services/PostManager.h" // Uncomment when PostManager.h is ready
+#include "../../services/PostManager.h"
 
 // UI / Core / Widgets
 #include "../../core/Theme.h"
@@ -58,8 +58,7 @@ void HomeScreen::rebuildFeed() {
 
     int viewerId = currentUser->getId();
 
-    // Fetch posts from PostManager PostManager.h is not written yet so will uncomment later
-    /*
+    // Fetch posts from PostManager
     int totalPosts = postManager->getPostCount();
     for (int i = 0; i < totalPosts; i++) {
         Post* post = postManager->getPostByIndex(i);
@@ -89,7 +88,6 @@ void HomeScreen::rebuildFeed() {
             }
         }
     }
-    */
     (void)viewerId;
 
     // Sort visiblePosts using the active FeedSorter functor
@@ -197,6 +195,7 @@ void HomeScreen::handlePostCardInput(Post* post, Rectangle cardRect) {
     // Toggle like when clicking the like button
     if (CheckCollisionPointRec(mousePos, likeBtnRect)) {
         post->toggleLike(currentUserId);
+        Logger::logPostLike(currentUserId, post->getId(), post->isLikedBy(currentUserId));
         return;
     }
 
@@ -205,6 +204,7 @@ void HomeScreen::handlePostCardInput(Post* post, Rectangle cardRect) {
     if (lastClickedPostId == postId && (now - lastClickTime) <= 0.30) {
         if (!post->isLikedBy(currentUserId)) {
             post->toggleLike(currentUserId);
+            Logger::logPostLike(currentUserId, post->getId(), post->isLikedBy(currentUserId));
         }
         lastClickedPostId = -1;
         lastClickTime = 0.0;

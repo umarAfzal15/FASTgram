@@ -1,5 +1,5 @@
 #include "TextFileManager.h"
-#include "TextParser.h"
+#include "../core/TextParser.h"
 #include <fstream>
 #include <sstream>
 
@@ -51,9 +51,10 @@ std::vector<int> TextFileManager::getPostIdsByTag(const std::string& tag) {
     if (!in.is_open()) return result;
 
     std::string target = tag;
-    if (!target.empty() && target[0] != '#') {
-        target = "#" + target;
+    if (!target.empty() && target[0] == '#') {
+        target = target.substr(1);
     }
+    for (char& c : target) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
 
     std::string line;
     while (std::getline(in, line)) {

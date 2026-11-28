@@ -1,5 +1,5 @@
 #include "EditProfileModal.h"
-#include "../src/core/Theme.h"
+#include "../../core/Theme.h"
 
 EditProfileModal::EditProfileModal()
     : Widget({ 0, 0, 0, 0 }),

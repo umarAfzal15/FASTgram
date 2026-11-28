@@ -30,6 +30,8 @@ public:
 
 	void addPost(Post* post);                                        
 	Post* findById(int postId) const;
+	int getPostCount() const;
+	Post* getPostByIndex(int index) const;
 	std::vector<Post*> getPostsByUser(int userId) const;              
 	std::vector<Post*> getPublicPosts(const UserManager& users) const; 
 
@@ -38,5 +40,6 @@ public:
 	void purgeExpired();                                               
 
 	void save(const std::string& dataFolder) const;                   
-	void load(const std::string& dataFolder);                        
+	void load(const std::string& dataFolder);   
+	void editCaption(int postId, const Account& requester, const std::string& newCaption);
 };

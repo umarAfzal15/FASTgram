@@ -1,8 +1,8 @@
 #pragma once
-#include "ui/widgets/Widget.h"
-#include "ui/widgets/TextBox.h"
-#include "ui/widgets/Button.h"
-#include "models/Account.h"
+#include "Widget.h"
+#include "TextBox.h"
+#include "Button.h"
+#include "../../models/Account.h"
 #include "raylib.h"
 #include <string>
 
