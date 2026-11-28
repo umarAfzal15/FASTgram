@@ -204,6 +204,7 @@
     <ClCompile Include="src\ui\screens\MainShellScreen.cpp" />
     <ClCompile Include="src\ui\screens\NewPostScreen.cpp" />
     <ClCompile Include="src\ui\screens\NotificationScreen.cpp" />
+    <ClCompile Include="src\ui\screens\PeopleListScreen.cpp" />
     <ClCompile Include="src\ui\screens\PostDetailScreen.cpp" />
     <ClCompile Include="src\ui\screens\ProfileScreen.cpp" />
     <ClCompile Include="src\ui\screens\ScreenManager.cpp" />
@@ -287,6 +288,7 @@
     <ClInclude Include="src\ui\screens\MainShellScreen.h" />
     <ClInclude Include="src\ui\screens\NewPostScreen.h" />
     <ClInclude Include="src\ui\screens\NotificationScreen.h" />
+    <ClInclude Include="src\ui\screens\PeopleListScreen.h" />
     <ClInclude Include="src\ui\screens\PostDetailScreen.h" />
     <ClInclude Include="src\ui\screens\ProfileScreen.h" />
     <ClInclude Include="src\ui\screens\Screen.h" />
