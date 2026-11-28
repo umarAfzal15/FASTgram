@@ -4,9 +4,13 @@
 #include "SettingsScreen.h"
 #include "HomeScreen.h"
 #include "ExploreScreen.h"
+#include "NewPostScreen.h"
 #include "ProfileScreen.h"
 #include "PostDetailScreen.h"
+#include "CampusScreen.h"
+#include "SocietyScreen.h"
 #include "../../models/Account.h"
+#include "ChatScreen.h"
 
 MainShellScreen::MainShellScreen(ScreenManager* manager, UserManager* users, FileManager* files, Account* user)
     : screenManager(manager),
@@ -36,6 +40,7 @@ MainShellScreen::MainShellScreen(ScreenManager* manager, UserManager* users, Fil
 
     updateLayout();
     ownedPostManager.load("data");
+    initDefaultStudyGroups();
     initDefaultTabs();
 }
 
@@ -48,6 +53,10 @@ MainShellScreen::~MainShellScreen() {
         delete tabScreens[i];
         tabScreens[i] = nullptr;
     }
+    for (Group* g : ownedStudyGroups) {
+        delete g;
+    }
+    ownedStudyGroups.clear();
 }
 
 void MainShellScreen::flushPendingDeletes() {
@@ -55,6 +64,35 @@ void MainShellScreen::flushPendingDeletes() {
         delete s;
     }
     pendingDeletes.clear();
+}
+
+void MainShellScreen::initDefaultStudyGroups() {
+    if (!ownedStudyGroups.empty()) return;
+
+    int creatorId = (currentUser != nullptr) ? currentUser->getId() : 1;
+
+    Group* acm = new Group(
+        "FAST ACM Student Chapter",
+        "CS-SOC",
+        "Official computing society hosting coding competitions, workshops, and tech talks.",
+        creatorId
+    );
+    Group* softec = new Group(
+        "SOFTEC Society",
+        "SE-SOC",
+        "Annual software exhibition, project showcases, and industry networking.",
+        creatorId
+    );
+    Group* oopGroup = new Group(
+        "OOP & Raylib Builders",
+        "CS2001",
+        "Peer study group for C++ object-oriented design and GUI projects.",
+        creatorId
+    );
+
+    ownedStudyGroups.push_back(acm);
+    ownedStudyGroups.push_back(softec);
+    ownedStudyGroups.push_back(oopGroup);
 }
 
 void MainShellScreen::initDefaultTabs() {
@@ -83,6 +121,17 @@ void MainShellScreen::initDefaultTabs() {
         }
     );
     setTabScreen(ShellTab::Explore, explore);
+
+    NewPostScreen* newPost = new NewPostScreen(
+        postManager,
+        currentUser,
+        "data",
+        [this]() {
+            setActiveTab(ShellTab::Home);
+            showToast("Post shared!", ToastType::Info);
+        }
+    );
+    setTabScreen(ShellTab::NewPost, newPost);
 
     ProfileScreen* ownProfile = new ProfileScreen(
         viewerId,
@@ -220,6 +269,11 @@ void MainShellScreen::openPeopleList(int userId, PeopleListMode mode) {
     ));
 }
 
+void MainShellScreen::openSociety(Group* society) {
+    if (society == nullptr) return;
+    pushDetailScreen(new SocietyScreen(this, society, postManager, userManager, currentUser));
+}
+
 Rectangle MainShellScreen::getContentBounds() const {
     return contentBounds;
 }
@@ -268,22 +322,16 @@ void MainShellScreen::update() {
         return;
     }
 
-    if (detailCount == 0 && IsKeyPressed(KEY_S)) {
-        pushDetailScreen(new SettingsScreen(contentBounds, currentUsername));
-        flushPendingDeletes();
-        return;
-    }
-
     Vector2 mouse = GetMousePosition();
 
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         if (CheckCollisionPointRec(mouse, chatBtnBounds)) {
             Logger::log("Opened Chat");
-            toast.show("Chat screen coming soon", ToastType::Info);
+            pushDetailScreen(new ChatScreen(this, &ownedChatManager, userManager, socialGraph, currentUser));
         }
         else if (CheckCollisionPointRec(mouse, campusBtnBounds)) {
             Logger::log("Opened Campus Board");
-            toast.show("Campus Board coming soon", ToastType::Info);
+            pushDetailScreen(new CampusScreen(this, postManager, userManager, currentUser, &ownedStudyGroups));
         }
 
         for (int i = 0; i < 5; i++) {

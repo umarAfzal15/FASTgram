@@ -1,7 +1,7 @@
 #include "PostDetailScreen.h"
 #include "../../core/Theme.h"
 #include "../../core/Time.h"
-#include "../../models/TextFileManager.h"
+#include "../../services/TextFileManager.h"
 #include <algorithm>
 #include <cctype>
 

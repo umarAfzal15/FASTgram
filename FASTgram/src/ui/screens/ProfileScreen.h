@@ -7,7 +7,7 @@
 #include "../Widgets/Toast.h"
 #include "../../services/UserManager.h"
 #include "../../services/PostManager.h"
-#include "../../models/TextFileManager.h"
+#include "../../services/TextFileManager.h"
 #include "../../services/ImageStore.h"
 #include "../../models/SocialGraph.h"
 #include "../../models/Account.h"

@@ -39,6 +39,20 @@ bool SettingsScreen::isLogoutRequested() {
 }
 
 void SettingsScreen::updateLayout() {
+    float windowW = static_cast<float>(GetScreenWidth());
+    float windowH = static_cast<float>(GetScreenHeight());
+    float appWidth = (windowW < 480.0f) ? windowW : 480.0f;
+    float colX = (windowW - appWidth) * 0.5f;
+
+    float topBarH = 56.0f;
+    float bottomBarH = 56.0f;
+    float contentH = windowH - topBarH - bottomBarH;
+    if (contentH < 360.0f) {
+        contentH = 360.0f;
+    }
+
+    bounds = { colX, topBarH, appWidth, contentH };
+
     float pad = 16.0f;
     float rowW = bounds.width - (pad * 2.0f);
     float rowH = 54.0f;
@@ -64,7 +78,7 @@ void SettingsScreen::updateLayout() {
 
     accountRowBounds = { x, y, rowW, rowH };
 
-    logoutBtnBounds = { x, bounds.y + bounds.height - 52.0f - pad, rowW, 48.0f };
+    logoutBtnBounds = { x, bounds.y + bounds.height - 48.0f - pad, rowW, 48.0f };
 }
 
 void SettingsScreen::update() {

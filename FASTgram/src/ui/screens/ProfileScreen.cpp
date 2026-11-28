@@ -1,6 +1,7 @@
 #include "ProfileScreen.h"
 #include "../../core/Theme.h"
 #include "../../models/PhotoPost.h"
+#include "../../services/TextFileManager.h"
 #include <algorithm>
 #include <cctype>
 
@@ -55,9 +56,10 @@ void ProfileScreen::setOnEditProfile(std::function<void()> callback) {
 }
 
 Rectangle ProfileScreen::getContentArea() const {
-    float screenW = (float)Theme::getWindowWidth();
-    float screenH = (float)Theme::getWindowHeight();
-    float colX = (screenW - COLUMN_WIDTH) / 2.0f;
+    float screenW = static_cast<float>(GetScreenWidth());
+    float screenH = static_cast<float>(GetScreenHeight());
+    float appWidth = (screenW < COLUMN_WIDTH) ? screenW : COLUMN_WIDTH;
+    float colX = (screenW - appWidth) / 2.0f;
     if (colX < 0.0f) colX = 0.0f;
 
     float topBarH = 56.0f;
@@ -65,7 +67,7 @@ Rectangle ProfileScreen::getContentArea() const {
     float contentH = screenH - topBarH - bottomBarH;
     if (contentH < 100.0f) contentH = 100.0f;
 
-    return { colX, topBarH, COLUMN_WIDTH, contentH };
+    return { colX, topBarH, appWidth, contentH };
 }
 
 std::string ProfileScreen::makeInitials(const std::string& name) const {
@@ -213,15 +215,14 @@ void ProfileScreen::update() {
             return;
         }
     }
-
     if (allowed) {
-        float tileSize = (COLUMN_WIDTH - (COLUMNS - 1) * GAP) / (float)COLUMNS;
+        Rectangle gridArea = scrollView.getBounds();
+        float tileSize = (gridArea.width - (COLUMNS - 1) * GAP) / (float)COLUMNS;
         int totalRows = ((int)userPosts.size() + COLUMNS - 1) / COLUMNS;
         float totalHeight = totalRows * tileSize + (totalRows > 0 ? (totalRows - 1) * GAP : 0.0f);
         scrollView.setContentHeight(totalHeight);
         scrollView.update();
 
-        Rectangle gridArea = scrollView.getBounds();
         if (CheckCollisionPointRec(mouse, gridArea) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             float offset = scrollView.getScrollOffset();
             for (int i = 0; i < (int)userPosts.size(); i++) {
@@ -447,7 +448,7 @@ void ProfileScreen::draw() const {
         return;
     }
 
-    float tileSize = (COLUMN_WIDTH - (COLUMNS - 1) * GAP) / (float)COLUMNS;
+    float tileSize = (gridArea.width - (COLUMNS - 1) * GAP) / (float)COLUMNS;
     float offset = scrollView.getScrollOffset();
     Vector2 mouse = GetMousePosition();
     bool mouseInGrid = CheckCollisionPointRec(mouse, gridArea);
