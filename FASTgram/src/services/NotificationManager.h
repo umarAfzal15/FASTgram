@@ -1,4 +1,4 @@
-// NotificationManager.h
+
 #pragma once
 #include "../models/Notification.h"
 
@@ -19,6 +19,8 @@ public:
 	int getUnreadCount(int userId) const;
 	void markAllRead(int userId);
 	void clearForUser(int userId);
+	void removeForUser(int userId);
+	void removeForPost(int postId);
 
 	int getTotalCount() const;
 	Notification* getAt(int index) const;

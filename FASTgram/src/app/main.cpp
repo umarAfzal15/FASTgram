@@ -8,7 +8,10 @@
 #include "../services/NotificationManager.h"
 #include "../services/SearchEngine.h"
 #include "../services/FileManager.h"
+#include "../models/SocialGraph.h"
+#include "../models/Comment.h"
 #include "../models/Group.h"
+#include "../models/TextPost.h"
 #include "../models/LikeNotification.h"
 #include "../models/CommentNotification.h"
 #include "../models/FollowNotification.h"
@@ -20,137 +23,193 @@
 #include <vector>
 
 namespace {
-    void runDay5SelfTest() {
+    void runDay6SelfTest() {
         namespace fs = std::filesystem;
-        const std::string testDir = "data_day5_test";
+        const std::string testDir = "data_day6_test";
         fs::remove_all(testDir);
 
-        FileManager testFiles(testDir);
-
+        // Test 1: Missing users.dat -> clean startup with allOk = true (seeder handles empty state)
         {
-            ChatManager outChats(999);
-            outChats.sendTextMessage(1, 2, "2026-11-28 10:00", "Hello FAST!");
-            outChats.sendPhotoMessage(2, 1, "2026-11-28 10:01", "assets/campus.png");
-            outChats.sendSharedPostMessage(1, 2, "2026-11-28 10:02", 42);
-            testFiles.saveMessages(outChats);
+            UserManager users;
+            SocialGraph graph;
+            PostManager posts;
+            std::vector<Comment*> comments;
+            std::vector<Group*> groups;
+            ChatManager chats(999);
+            NotificationManager notifs;
 
-            ChatManager inChats(999);
-            testFiles.loadMessages(inChats);
-            assert(inChats.getAllMessages().size() == 3);
-            assert(inChats.getAllMessages()[0]->getType() == "TEXT");
-            assert(inChats.getAllMessages()[0]->getPreview() == "Hello FAST!");
-            assert(inChats.getAllMessages()[1]->getType() == "PHOTO");
-            assert(inChats.getAllMessages()[2]->getType() == "SHARED_POST");
+            FileManager fm(testDir, users, graph, posts, comments, groups, chats, notifs);
+            StartupReport report = fm.verifyAndLoadAll();
+            assert(report.allOk == true);
+            assert(users.getAllAccounts().empty());
         }
 
-        {
-            NotificationManager outNotifs;
-            outNotifs.addNotification(new LikeNotification(1, 10, 20, 5, "liked your post", "2026-11-28 11:00"));
-            outNotifs.addNotification(new CommentNotification(2, 10, 21, 5, 9, "commented on your post", "2026-11-28 11:05"));
-            outNotifs.addNotification(new FollowNotification(3, 10, 22, "started following you", "2026-11-28 11:10"));
-            testFiles.saveNotifications(outNotifs);
+        int savedPostId = -1;
+        int savedMsgId = -1;
+        int targetDeleteUserId = -1;
 
-            NotificationManager inNotifs;
-            testFiles.loadNotifications(inNotifs);
-            assert(inNotifs.getTotalCount() == 3);
-            assert(inNotifs.getAt(0)->getIconType() == "heart");
-            assert(inNotifs.getAt(1)->getIconType() == "comment");
-            assert(inNotifs.getAt(2)->getIconType() == "user");
+        // Populate full 7-file dataset and saveAll()
+        {
+            UserManager users;
+            users.registerStudent("ali_khan", "Ali Khan", "Pass1234", "24I-0123");
+            users.registerStudent("sara_dev", "Sara Dev", "Pass1234", "24I-0456");
+            Account* ali = users.findByUsername("ali_khan");
+            Account* sara = users.findByUsername("sara_dev");
+            assert(ali != nullptr && sara != nullptr);
+            targetDeleteUserId = sara->getId();
+
+            SocialGraph graph;
+            graph.follow(ali->getId(), sara->getId(), false);
+            graph.follow(sara->getId(), ali->getId(), false);
+
+            PostManager posts;
+            Post* p1 = new TextPost(ali->getId(), "Hello #FASTgram campus!");
+            Post* p2 = new TextPost(sara->getId(), "Studying #OOP for finals");
+            p1->toggleLike(sara->getId());
+            posts.addPost(p1);
+            posts.addPost(p2);
+            savedPostId = p2->getId();
+
+            std::vector<Comment*> comments;
+            comments.push_back(new Comment(1, sara->getId(), "Great post!", "2026-11-30 01:00"));
+
+            std::vector<Group*> groups;
+            Group* soc = new Group(1, "FAST Computing Society", "Official CS society", true, ali->getId());
+            soc->addMember(sara->getId(), GroupRole::Member);
+            groups.push_back(soc);
+
+            ChatManager chats(999);
+            chats.sendTextMessage(ali->getId(), sara->getId(), "2026-11-30 01:05", "Hey Sara!");
+            savedMsgId = chats.getAllMessages().back()->getId();
+
+            NotificationManager notifs;
+            notifs.addNotification(new LikeNotification(1, ali->getId(), sara->getId(), p1->getId(), "liked your post", "2026-11-30 01:06"));
+            notifs.addNotification(new FollowNotification(2, ali->getId(), sara->getId(), "started following you", "2026-11-30 01:07"));
+
+            FileManager fm(testDir, users, graph, posts, comments, groups, chats, notifs);
+            bool saved = fm.saveAll();
+            assert(saved == true);
+            assert(fm.auditDanglingIds(999).empty());
+
+            for (Comment* c : comments) delete c;
+            for (Group* g : groups) delete g;
         }
 
+        // Test 4 & Test 5: Restart -> verifyAndLoadAll() reloads everything & new IDs do not collide
         {
-            std::vector<Group*> outGroups;
-            Group* soc = new Group(1, "FAST Computing Society", "Official CS society", true, 10);
-            soc->addMember(11, GroupRole::Moderator);
-            soc->addMember(12, GroupRole::Member);
+            UserManager users;
+            SocialGraph graph;
+            PostManager posts;
+            std::vector<Comment*> comments;
+            std::vector<Group*> groups;
+            ChatManager chats(999);
+            NotificationManager notifs;
 
-            Group* study = new Group(2, "CS2001 OOP Study Group", "Exam prep", false, 15);
-            study->addMember(16, GroupRole::Member);
+            FileManager fm(testDir, users, graph, posts, comments, groups, chats, notifs);
+            StartupReport report = fm.verifyAndLoadAll();
+            assert(report.allOk == true);
+            assert(users.getAllAccounts().size() == 2);
+            assert(posts.getAllPosts().size() == 2);
+            assert(comments.size() == 1);
+            assert(groups.size() == 1);
+            assert(chats.getAllMessages().size() == 1);
+            assert(notifs.getTotalCount() == 2);
 
-            outGroups.push_back(soc);
-            outGroups.push_back(study);
-            testFiles.saveGroups(outGroups);
+            Account* ali = users.findByUsername("ali_khan");
+            Account* sara = users.findByUsername("sara_dev");
 
-            for (Group* g : outGroups) delete g;
-            outGroups.clear();
+            // Create new post & message after restart: IDs must exceed loaded IDs
+            Post* p3 = new TextPost(ali->getId(), "Fresh post after restart");
+            assert(p3->getId() > savedPostId);
+            posts.addPost(p3);
 
-            std::vector<Group*> inGroups;
-            testFiles.loadGroups(inGroups);
-            assert(inGroups.size() == 2);
-            assert(inGroups[0]->getIsSociety() == true);
-            assert(inGroups[0]->getMemberCount() == 3);
-            assert(inGroups[0]->getMemberRole(11) == GroupRole::Moderator);
-            assert(inGroups[1]->getIsSociety() == false);
-            assert(inGroups[1]->hasMember(16) == true);
+            chats.sendTextMessage(sara->getId(), ali->getId(), "2026-11-30 01:15", "New message after restart");
+            assert(chats.getAllMessages().back()->getId() > savedMsgId);
 
-            for (Group* g : inGroups) delete g;
+            // Test 6: Cascade delete account -> zero dangling IDs across all managers
+            bool deleted = users.deleteAccount(targetDeleteUserId, posts, comments, graph, groups, chats, notifs);
+            assert(deleted == true);
+            assert(users.findById(targetDeleteUserId) == nullptr);
+            assert(graph.getFollowerCount(ali->getId()) == 0);
+            assert(comments.empty());
+            assert(groups[0]->getMemberCount() == 1);
+            assert(chats.getAllMessages().empty());
+            assert(notifs.getTotalCount() == 0);
+            assert(fm.auditDanglingIds(999).empty());
+
+            for (Comment* c : comments) delete c;
+            for (Group* g : groups) delete g;
         }
 
+        // Test 2 & Test 3: Cut messages.dat in half & corrupt first byte of groups.dat
         {
             const fs::path msgFile = fs::path(testDir) / "messages.dat";
             auto origSize = fs::file_size(msgFile);
-            fs::resize_file(msgFile, origSize > 3 ? origSize - 3 : 0);
+            fs::resize_file(msgFile, origSize / 2);
 
-            ChatManager corruptChats(999);
-            bool threwCorrupt = false;
-            try {
-                testFiles.loadMessages(corruptChats);
-            }
-            catch (const FileCorruptException&) {
-                threwCorrupt = true;
-            }
-            assert(threwCorrupt);
-        }
+            const fs::path grpFile = fs::path(testDir) / "groups.dat";
+            std::fstream grpStream(grpFile, std::ios::in | std::ios::out | std::ios::binary);
+            char badByte = 'X';
+            grpStream.seekp(0);
+            grpStream.write(&badByte, 1);
+            grpStream.close();
 
-        {
-            UserManager testUsers;
-            testUsers.registerStudent("ali_khan", "Ali Khan", "Pass1234", "24I-0123");
-            testUsers.registerStudent("bilal_a", "Muhammad Ali", "Pass1234", "24I-0456");
+            UserManager users;
+            SocialGraph graph;
+            PostManager posts;
+            std::vector<Comment*> comments;
+            std::vector<Group*> groups;
+            ChatManager chats(999);
+            NotificationManager notifs;
 
-            PostManager testPosts;
-            SearchEngine engine(testUsers, testPosts);
-            auto userMatches = engine.searchUsers("ali");
-            assert(userMatches.size() == 2);
-            assert(userMatches[0]->getUsername() == "ali_khan"); 
+            FileManager fm(testDir, users, graph, posts, comments, groups, chats, notifs);
+            StartupReport report = fm.verifyAndLoadAll();
+            assert(report.allOk == false);
+            assert(report.problems.size() == 2);
+            assert(!report.summary().empty());
+            assert(fs::exists(fs::path(testDir) / "messages.dat.corrupt"));
+            assert(fs::exists(fs::path(testDir) / "groups.dat.corrupt"));
+            // Valid files (users, posts, comments) still loaded without crashing
+            assert(users.getAllAccounts().size() == 2);
+            assert(posts.getAllPosts().size() == 2);
 
-            auto rollMatches = engine.searchUsers("24I-0456");
-            assert(rollMatches.size() == 1);
-            assert(rollMatches[0]->getUsername() == "bilal_a");
+            for (Comment* c : comments) delete c;
+            for (Group* g : groups) delete g;
         }
 
         fs::remove_all(testDir);
-        Logger::log("Day 5 self-test passed (round-trip, corruption check, SearchEngine)");
+        Logger::log("Day 6 self-test passed (integrity checks, .corrupt quarantine, ID bumps, cascade audit)");
     }
 }
 
 int main() {
-    runDay5SelfTest();
+    runDay6SelfTest();
 
     Theme::loadConfig();
-
 
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
     InitWindow(Theme::getWindowWidth(), Theme::getWindowHeight(), "FASTgram");
     SetWindowMinSize(360, 640);
-    SetExitKey(KEY_NULL); 
+    SetExitKey(KEY_NULL);
     SetTargetFPS(60);
 
- 
     Font fontTitle = LoadFontEx("resources/fonts/LexendDeca.ttf", 50, nullptr, 0);
     SetTextureFilter(fontTitle.texture, TEXTURE_FILTER_BILINEAR);
     Theme::appFont = fontTitle;
 
-
     UserManager userManager;
+    SocialGraph socialGraph;
+    PostManager postManager;
+    std::vector<Comment*> comments;
+    std::vector<Group*> groups;
     ChatManager chatManager;
     NotificationManager notificationManager;
-    std::vector<Group*> groups;
 
-    FileManager fileManager("data");
-    fileManager.loadUsers(userManager);
-    fileManager.loadMessages(chatManager);
-    fileManager.loadNotifications(notificationManager);
-    fileManager.loadGroups(groups);
+    FileManager fileManager("data", userManager, socialGraph, postManager, comments, groups, chatManager, notificationManager);
+    StartupReport startupReport = fileManager.verifyAndLoadAll();
+    if (!startupReport.allOk) {
+        Logger::log("Startup recovery notice: " + startupReport.summary());
+    }
     Logger::log("Application started");
 
     ScreenManager screenManager;
@@ -165,9 +224,7 @@ int main() {
 
         BeginDrawing();
 
-       
         ClearBackground(Theme::outerBackground());
-
 
         float windowW = (float)GetScreenWidth();
         float windowH = (float)GetScreenHeight();
@@ -186,11 +243,12 @@ int main() {
         EndDrawing();
     }
 
-    
-    fileManager.saveUsers(userManager);
-    fileManager.saveMessages(chatManager);
-    fileManager.saveNotifications(notificationManager);
-    fileManager.saveGroups(groups);
+    fileManager.saveAll();
+
+    for (Comment* c : comments) {
+        delete c;
+    }
+    comments.clear();
 
     for (Group* g : groups) {
         delete g;
