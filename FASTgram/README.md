@@ -1,6 +1,6 @@
 # FASTgram: C++17 & Raylib Campus Social Platform
 
-FASTgram is a desktop-focused campus social media platform engineered in modern C++17 using Raylib for graphics and user interface rendering. Developed specifically for the FAST-NUCES academic ecosystem, the application combines traditional social networking features (such as photo sharing, threaded comments, and real-time messaging) with university-specific tools like roll number verification, notice boards, society management, and engagement badges.
+FASTgram is a desktop-focused campus social media platform engineered in modern C++17 using Raylib for graphics and user interface rendering. Developed specifically for the FAST-NUCES Islamabad academic ecosystem, the application combines traditional social networking features (such as photo sharing, threaded comments, and real-time messaging) with university-specific tools like roll number verification, notice boards, lost-and-found listings, study groups, society management, and engagement badges.
 
 ## 1. Project Overview & Technical Architecture
 
@@ -8,134 +8,67 @@ The application is built around a centralized 480x820 pixel application frame de
 
 The project strictly follows a 5-layer decoupled architecture to ensure clear separation of concerns, testability, and zero circular dependencies:
 
-1. Core Layer (`src/core/`): Fundamental utility classes, theme management, custom time formatting, logger components, and exception classes.
-
-2. Models Layer (`src/models/`): Domain entities including Account types, Post types, Comments, Messages, Notifications, and Badges.
-
-3. Services Layer (`src/services/`): Business logic managers (`PostManager`, `ChatManager`, `SocialGraph`, `PostFactory`) that process interactions and manage object lifecycles.
-
-4. UI Widgets (`src/ui/widgets/`): Reusable graphical components such as `Button`, `TextBox`, `ScrollView`, `Avatar`, `Toast`, and `Modal`.
-
-5. UI Screens (`src/ui/screens/`): Top-level screen views managed by `ScreenManager`, such as `LoginScreen`, `SignUpScreen`, `MainShellScreen`, and `SettingsScreen`.
+1. **Core Layer (`src/core/`):** Fundamental utility classes, theme management, custom time formatting, roll number parser, logger components, and exception classes.
+2. **Models Layer (`src/models/`):** Domain entities including polymorphic `Account` types (`Student`, `Faculty`, `Society`, `Admin`), `Post` types (`TextPost`, `PhotoPost`, `CarouselPost`, `PollPost`, `NoticePost`, `LostFoundPost`), `Comment`, `Message`, `Notification`, `Group`, and `Badge`.
+3. **Services Layer (`src/services/`):** Business logic managers (`UserManager`, `PostManager`, `ChatManager`, `SocialGraph`, `SearchEngine`, `PostFactory`, `FileManager`, `TextFileManager`, `SampleDataSeeder`) that process interactions and manage object lifecycles.
+4. **UI Widgets (`src/ui/widgets/`):** Reusable graphical components such as `Button`, `TextBox`, `ScrollView`, `Avatar`, `Toast`, and `Modal`.
+5. **UI Screens (`src/ui/screens/`):** Top-level screen views managed by `ScreenManager`, including `LoginScreen`, `SignUpScreen`, `MainShellScreen`, `HomeScreen`, `ExploreScreen`, `NewPostScreen`, `PostDetailScreen`, `ProfileScreen`, `PeopleListScreen`, `ChatScreen`, `NotificationScreen`, `CampusScreen`, `SocietyScreen`, and `SettingsScreen`.
 
 ## 2. Implemented Features & Core Functional Modules
 
-### Accounts & Authentication
+### Accounts, Authentication & Pre-Loaded Campus Data
+- **Account Hierarchy:** Abstract base `Account` class with derived classes for `Student`, `Faculty`, `Society`, and `Admin`. Each class enforces role-based permissions (e.g., official notice posting reserved for Faculty, Admin, and Society accounts).
+- **Roll Number Validation:** Enforces strict FAST-NUCES roll number format checks (e.g., `25I-0671`) on student registration.
+- **Session Control & Seed Data:** Centralized `Session` manager tracking logged-in user state, paired with `SampleDataSeeder` to automatically populate realistic FAST-NUCES Islamabad accounts, posts, follows, groups, and chat threads on first launch.
 
-* Account Hierarchy: Abstract base `Account` class with derived classes for `Student`, `Faculty`, `Society`, and `Admin`. Each class enforces specific permission boundaries (for example, notice posting reserved for Faculty, Admin, and Society accounts).
+### Campus Modules, Search & Messaging
+- **Campus Boards & Groups:** Dedicated `NoticePost` announcements, `LostFoundPost` items with claim tracking, and course study `Group` memberships inside `CampusScreen` and `SocietyScreen`.
+- **Search & Hashtag Discovery:** Live case-insensitive prefix and substring search across usernames, display names, roll numbers, captions, and `#hashtag` indexes (`data/tags.txt`) via `SearchEngine` and `ExploreScreen`.
+- **Direct Messaging & PracticeBot:** 1-on-1 conversations, message requests, and an automated campus/OOP helper (`PracticeBot`).
 
-* Roll Number Validation: Enforces strict format checks (e.g., `i26-1234`) on registration for student accounts.
+### Desktop UI Engine & Keyboard Shortcuts
+- **Custom Immediate-Mode Rendering:** Built directly on Raylib 5.x primitives (`DrawRectangleRounded`, scissor-clipped `ScrollView`, procedural vector icons, and runtime Light/Dark `Theme` switching) inside a centered 480px column responsive down to 360x640.
+- **Global Shortcuts:**
+  - `Esc`: Close active modal or pop detail screen
+  - `Ctrl + N`: Jump directly to Create New Post screen
+  - `F11`: Toggle fullscreen / windowed mode
+  - `F1`: Toggle on-screen keyboard shortcut & layout guide overlay
 
-* Session Control: Centralized `Session` manager tracking logged-in user state without relying on global variables.
+### Persistence & File Integrity
+- **Binary Serialization:** All 7 core stores (`users.dat`, `posts.dat`, `comments.dat`, `follows.dat`, `messages.dat`, `notifications.dat`, `groups.dat`) serialize via `BinaryIO` using `FTG1` magic headers, format versioning, and atomic temp-file + `std::filesystem::rename` swaps.
+- **Startup Integrity & Text Indexes:** `FileManager` startup checks validate magic headers and record integrity (`FileCorruptException`), while `TextFileManager` maintains `data/tags.txt`, `data/reports.txt`, `data/config.txt`, and `data/activity.log`.
 
-* Authentication UI: Dedicated `LoginScreen` and `SignUpScreen` with real-time text input validation and error feedback.
+## 3. Pre-Loaded Sample Login Credentials
 
-### Desktop UI Engine & Custom Widgets
+On first launch (when `data/users.dat` does not exist yet), `SampleDataSeeder` populates the following accounts:
 
-* Widget Base Framework: Unified `Widget` abstract class implementing hover state detection, text dynamic rendering, custom cursor switching, and tooltip overlays.
+| Role | Username | Password | Details |
+| :--- | :--- | :--- | :--- |
+| **Student 1** | `bilal_cs` | `Fast@1234` | Roll No: `25I-0671` |
+| **Student 2** | `ayesha_ai` | `Fast@1234` | Roll No: `24I-1142` |
+| **Faculty** | `dr_kamran` | `Fast@1234` | Can post official Notices |
+| **Society** | `fast_computing` | `Fast@1234` | Verified Society badge |
+| **Admin** | `admin_isb` | `Admin@1234` | Full campus moderation |
+| **Assistant** | `practicebot` | `Bot@1234` | Built-in campus/OOP chat bot |
 
-* ScrollView & Avatar: Custom scissor-clipping container (`ScrollView`) supporting smooth mouse-wheel scrolling and edge clamping, paired with a circular avatar component featuring fallback initials and unread story rings.
+## 4. Directory & File Structure
 
-* Theme Engine: Centralized runtime `Theme` engine allowing instant switching between Light Mode and Dark Mode without restarting the program.
-
-* Screen Management: Stack-based `ScreenManager` maintaining the 5-tab main application shell (`MainShellScreen`) while supporting push and pop transitions for detail views.
-
-### Persistence & File Handling
-
-* Binary Serialization: Custom binary serialization system using `Serializable` interfaces. Data is written with an `FTG1` magic header, version tagging, count metadata, and length-prefixed strings. File updates use atomic temp-file swapping to prevent data corruption.
-
-* Startup Validation: `FileCorruptException` handling during application launch to gracefully handle missing or altered data files.
-
-* Config & Activity Logging: Reads and writes runtime configuration (theme preference, window size) to `data/config.txt`, while appending timestamped user actions to `data/activity.log`.
-
-### Communication & Gamification
-
-* Notification System: Polymorphic notification management (`NotificationManager`) supporting `LikeNotification`, `FollowNotification`, and `CommentNotification` with read status indicators.
-
-* Badge & Streak Tracking: Base `Badge` system evaluating account activity for achievements such as `FirstPostBadge` and daily streak tracking.
-
-## 3. Directory & File Structure
-
-```
+```text
 FASTgram/
-├── data/                       # Storage for binary dat files, indices, logs, and configs
+├── data/                       # Storage for binary .dat files, indices, logs, and configs
 │   ├── activity.log            # Human-readable append-only event log
-│   └── config.txt              # Application startup configuration
-├── resources/                  # Visual assets and media
-│   ├── fonts/                  # TrueType fonts used across the application
-│   ├── icons/                  # Interface icons in PNG format
-│   └── images/                 # Image storage for avatars and post media
-│       ├── avatars/            # User profile image assets
-│       └── posts/              # Uploaded post image assets
+│   ├── config.txt              # Application startup configuration
+│   └── tags.txt                # Hashtag-to-post-ID search index
+├── images/                     # Post and avatar media assets
+├── resources/                  # Fonts (LexendDeca.ttf, Roboto.ttf) and UI assets
 ├── src/
 │   ├── app/                    # Main loop and Application initialization class
-│   ├── core/                   # Utilities: Theme, Logger, Time, Exceptions, Session
-│   ├── models/                 # Domain objects: Account, Post, Comment, Message, Badge
-│   ├── services/               # Logic engines: PostManager, ChatManager, SocialGraph
+│   ├── core/                   # Utilities: Theme, Logger, Time, RollNumber, Exceptions, Session
+│   ├── models/                 # Domain objects: Account, Post, Comment, Message, Group, Badge
+│   ├── services/               # Logic engines: UserManager, PostManager, ChatManager, SearchEngine, SampleDataSeeder
 │   └── ui/                     # Graphical interface layer
-│       ├── screens/            # Screen views: Login, MainShell, Settings
-│       └── widgets/            # Components: Button, ScrollView, Modal, Toast
+│       ├── screens/            # Screen views: Login, MainShell, Home, Explore, Campus, Chat, Settings
+│       └── widgets/            # Components: Button, TextBox, ScrollView, Modal, Toast
 ├── FASTgram.sln                # Visual Studio 2022 Solution File
-├── README.md                   # Project Overview & Manual
-└── CREDITS.md                  # Asset sources and copyright declarations
-
-```
-
-## 4. Building & Running the Project
-
-### Prerequisites
-
-* Windows 10 or Windows 11
-
-* Visual Studio 2022 (with "Desktop development with C++" workload installed)
-
-* ISO C++17 Standard compiler flag (`/std:c++17`)
-
-* Raylib library files linked to the solution
-
-### Compilation Steps
-
-1. Clone the repository to your local directory:
-   `git clone https://github.com/umarAfzal15/FASTgram.git`
-
-2. Launch Visual Studio 2022 and open `FASTgram.sln`.
-
-3. Verify that the project property settings point to your local Raylib installation:
-
-   * Additional Include Directories: Pointing to `raylib/include`
-
-   * Additional Library Directories: Pointing to `raylib/lib`
-
-   * Additional Dependencies: `raylib.lib;winmm.lib;gdi32.lib;shell32.lib`
-
-4. Set the build target to `Debug` or `Release` under the `x64` architecture.
-
-5. Press `F5` to compile and run the application.
-
-## 5. Verification & Testing Workflow
-
-To ensure system stability, the following testing procedures are carried out:
-
-1. Data Persistence Verification:
-
-   * Perform user registration and login, then close the application.
-
-   * Inspect `data/config.txt` and `data/activity.log` to confirm correct state updates.
-
-   * Relaunch the application to verify automatic session restoration and index loading.
-
-2. Visual & Theme Stress Testing:
-
-   * Open `SettingsScreen` and toggle between Light and Dark modes repeatedly to ensure all container colors update without visual artifacts or memory leaks.
-
-   * Resize the application window below standard dimensions to verify content clamping within `ScrollView` containers.
-
-3. Serialization Integrity Checks:
-
-   * Pass corrupted inputs or empty files into the data folder to verify that `FileCorruptException` traps errors without crashing the main process loop.
-
-## 6. Architecture & Memory Rules
-
-* Ownership Model: Single ownership rule enforced. Managers (`PostManager`, `ChatManager`, `ScreenManager`) own heap-allocated object pointers (`Post*`, `Message*`, `Screen*`) and execute cleanup in their respective destructors.
-
-* Header Inclusion Constraint: Lower layers (`models`, `core`) must never include headers from higher layers (`ui/widgets`, `ui/screens`). All UI modules depend on core models, but core models remain completely decoupled from Raylib and UI code.
+├── README.md                   # Project Overview, Credentials & Manual
+└── CREDITS.txt                 # Library, font & asset copyright declarations

@@ -173,11 +173,11 @@
     <ClCompile Include="src\models\PollPost.cpp" />
     <ClCompile Include="src\models\Post.cpp" />
     <ClCompile Include="src\models\PracticeBot.cpp" />
+    <ClCompile Include="src\models\SampleDataSeeder.cpp" />
     <ClCompile Include="src\models\SharedPostMessage.cpp" />
     <ClCompile Include="src\models\Society.cpp" />
     <ClCompile Include="src\models\Story.cpp" />
     <ClCompile Include="src\models\Student.cpp" />
- 
     <ClCompile Include="src\models\TextMessage.cpp" />
     <ClCompile Include="src\models\TextPost.cpp" />
     <ClCompile Include="src\models\UndoAction.cpp" />
@@ -254,6 +254,7 @@
     <ClInclude Include="src\models\PollPost.h" />
     <ClInclude Include="src\models\Post.h" />
     <ClInclude Include="src\models\PracticeBot.h" />
+    <ClInclude Include="src\models\SampleDataSeeder.h" />
     <ClInclude Include="src\models\SharedPostMessage.h" />
     <ClInclude Include="src\models\SocialGraph.cpp" />
     <ClInclude Include="src\models\SocialGraph.h" />
