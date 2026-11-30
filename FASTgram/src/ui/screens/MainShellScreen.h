@@ -10,6 +10,7 @@
 #include "../../models/SocialGraph.h"
 #include "../../models/Group.h"
 #include "raylib.h"
+#include "../src/ui/Widgets/EditProfileModal.h"
 #include <string>
 #include <vector>
 
@@ -53,6 +54,7 @@ private:
 
     Rectangle chatBtnBounds;
     Rectangle campusBtnBounds;
+    Rectangle settingsBtnBounds;
     Rectangle tabBtnBounds[5];
 
     Screen* tabScreens[5];
@@ -62,6 +64,7 @@ private:
 
     Toast toast;
     Modal modal;
+    EditProfileModal editProfileModal;
 
     void updateLayout();
     void drawTopBar() const;

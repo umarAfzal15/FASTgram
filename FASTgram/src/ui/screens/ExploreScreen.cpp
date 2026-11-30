@@ -3,11 +3,64 @@
 #include "../../services/ImageStore.h"
 #include "../../models/PhotoPost.h"
 #include "../../models/Student.h"
-#include <algorithm>
-#include <cctype>
 #include <cmath>
-#include <map>
 #include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+    float minFloat(float a, float b) {
+        return (a < b) ? a : b;
+    }
+
+    float maxFloat(float a, float b) {
+        return (a > b) ? a : b;
+    }
+
+    int minInt(int a, int b) {
+        return (a < b) ? a : b;
+    }
+
+    char toLowerAscii(char c) {
+        if (c >= 'A' && c <= 'Z') return static_cast<char>(c + ('a' - 'A'));
+        return c;
+    }
+
+    char toUpperAscii(char c) {
+        if (c >= 'a' && c <= 'z') return static_cast<char>(c - ('a' - 'A'));
+        return c;
+    }
+
+    bool isTagChar(char c) {
+        return (c >= 'a' && c <= 'z') ||
+            (c >= 'A' && c <= 'Z') ||
+            (c >= '0' && c <= '9') ||
+            (c == '_');
+    }
+
+    void drawHoverTooltip(Vector2 mouse, Rectangle bounds, const char* tip) {
+        if (!tip || !CheckCollisionPointRec(mouse, bounds)) return;
+        float fontSize = 12.0f;
+        Vector2 sz = MeasureTextEx(Theme::appFont, tip, fontSize, 1.0f);
+        float padX = 8.0f;
+        float padY = 5.0f;
+        float boxW = sz.x + padX * 2.0f;
+        float boxH = sz.y + padY * 2.0f;
+        float sw = (float)GetScreenWidth();
+        float sh = (float)GetScreenHeight();
+        float x = mouse.x + 12.0f;
+        float y = mouse.y - boxH - 6.0f;
+        if (x + boxW > sw - 6.0f) x = sw - boxW - 6.0f;
+        if (x < 6.0f) x = 6.0f;
+        if (y < 6.0f) y = mouse.y + 16.0f;
+        if (y + boxH > sh - 6.0f) y = sh - boxH - 6.0f;
+
+        Rectangle r = { x, y, boxW, boxH };
+        DrawRectangleRounded(r, 0.3f, 6, { 15, 15, 19, 240 });
+        DrawRectangleRoundedLinesEx(r, 0.3f, 6, 1.0f, Theme::accent());
+        DrawTextEx(Theme::appFont, tip, { x + padX, y + padY }, fontSize, 1.0f, WHITE);
+    }
+}
 
 ExploreScreen::ExploreScreen(PostManager* posts,
     UserManager* users,
@@ -41,9 +94,10 @@ void ExploreScreen::setOnUserSelected(std::function<void(Account*)> callback) {
 }
 
 Rectangle ExploreScreen::getContentArea() const {
-    float screenW = (float)Theme::getWindowWidth();
-    float screenH = (float)Theme::getWindowHeight();
-    float colX = (screenW - COLUMN_WIDTH) / 2.0f;
+    float screenW = (float)GetScreenWidth();
+    float screenH = (float)GetScreenHeight();
+    float colW = minFloat(screenW, COLUMN_WIDTH);
+    float colX = (screenW - colW) * 0.5f;
     if (colX < 0.0f) colX = 0.0f;
 
     float topBarH = 56.0f;
@@ -51,7 +105,7 @@ Rectangle ExploreScreen::getContentArea() const {
     float contentH = screenH - topBarH - bottomBarH;
     if (contentH < 140.0f) contentH = 140.0f;
 
-    return { colX, topBarH, COLUMN_WIDTH, contentH };
+    return { colX, topBarH, colW, contentH };
 }
 
 Rectangle ExploreScreen::getGridArea() const {
@@ -61,17 +115,18 @@ Rectangle ExploreScreen::getGridArea() const {
         area.x,
         area.y + headerOffset,
         area.width,
-        std::max(60.0f, area.height - headerOffset)
+        maxFloat(60.0f, area.height - headerOffset)
     };
 }
 
 void ExploreScreen::rebuildTrendingTags() {
     trendingTags.clear();
-    std::map<std::string, int> tagCounts;
+    std::vector<std::pair<std::string, int>> tagCounts;
 
     if (postManager && userManager) {
         std::vector<Post*> publicPosts = postManager->getPublicPosts(*userManager);
-        for (Post* post : publicPosts) {
+        for (size_t p = 0; p < publicPosts.size(); ++p) {
+            Post* post = publicPosts[p];
             if (!post) continue;
             const std::string& cap = post->getCaption();
             size_t i = 0;
@@ -79,15 +134,25 @@ void ExploreScreen::rebuildTrendingTags() {
                 if (cap[i] == '#') {
                     size_t start = i;
                     ++i;
-                    while (i < cap.size() && (std::isalnum(static_cast<unsigned char>(cap[i])) || cap[i] == '_')) {
+                    while (i < cap.size() && isTagChar(cap[i])) {
                         ++i;
                     }
                     if (i > start + 1) {
                         std::string tag = cap.substr(start, i - start);
-                        for (char& ch : tag) {
-                            ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                        for (size_t k = 0; k < tag.size(); ++k) {
+                            tag[k] = toLowerAscii(tag[k]);
                         }
-                        tagCounts[tag]++;
+                        bool found = false;
+                        for (size_t t = 0; t < tagCounts.size(); ++t) {
+                            if (tagCounts[t].first == tag) {
+                                tagCounts[t].second++;
+                                found = true;
+                                break;
+                            }
+                        }
+                        if (!found) {
+                            tagCounts.push_back({ tag, 1 });
+                        }
                     }
                 }
                 else {
@@ -97,20 +162,32 @@ void ExploreScreen::rebuildTrendingTags() {
         }
     }
 
-    std::vector<std::pair<std::string, int>> sortedTags(tagCounts.begin(), tagCounts.end());
-    std::sort(sortedTags.begin(), sortedTags.end(),
-        [](const auto& a, const auto& b) { return a.second > b.second; });
-
-    for (size_t i = 0; i < sortedTags.size() && trendingTags.size() < 5; ++i) {
-        trendingTags.push_back(sortedTags[i].first);
+    for (size_t i = 0; i < tagCounts.size(); ++i) {
+        for (size_t j = i + 1; j < tagCounts.size(); ++j) {
+            if (tagCounts[j].second > tagCounts[i].second) {
+                std::pair<std::string, int> tmp = tagCounts[i];
+                tagCounts[i] = tagCounts[j];
+                tagCounts[j] = tmp;
+            }
+        }
     }
 
-    // Ensure campus default chips appear if few hashtags exist yet
+    for (size_t i = 0; i < tagCounts.size() && trendingTags.size() < 5; ++i) {
+        trendingTags.push_back(tagCounts[i].first);
+    }
+
     const char* defaults[] = { "#fastnuces", "#campus", "#oop", "#notice", "#lostfound" };
-    for (const char* def : defaults) {
+    for (int d = 0; d < 5; ++d) {
         if (trendingTags.size() >= 5) break;
-        if (std::find(trendingTags.begin(), trendingTags.end(), def) == trendingTags.end()) {
-            trendingTags.push_back(def);
+        bool exists = false;
+        for (size_t t = 0; t < trendingTags.size(); ++t) {
+            if (trendingTags[t] == defaults[d]) {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists) {
+            trendingTags.push_back(defaults[d]);
         }
     }
 }
@@ -135,9 +212,9 @@ void ExploreScreen::refreshResults() {
 
     int viewerId = currentUser ? currentUser->getId() : -1;
 
-    for (Post* post : rawPosts) {
+    for (size_t i = 0; i < rawPosts.size(); ++i) {
+        Post* post = rawPosts[i];
         if (!post) continue;
-
         if (socialGraph && viewerId != -1) {
             if (!socialGraph->canViewContent(viewerId, post->getAuthorId(), false)) {
                 continue;
@@ -165,7 +242,7 @@ void ExploreScreen::update() {
     searchBox.setBounds({
         area.x + padX,
         area.y + 7.0f,
-        area.width - (padX * 2.0f) - clearW - gapW,
+        maxFloat(80.0f, area.width - (padX * 2.0f) - clearW - gapW),
         34.0f
         });
     if (hasQuery) {
@@ -198,20 +275,27 @@ void ExploreScreen::update() {
         }
     }
 
-    // Handle #hashtag chip clicks
     Vector2 mouse = GetMousePosition();
-    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        float chipX = area.x + 10.0f;
-        float chipY = area.y + SEARCH_BAR_H + 5.0f;
-        float chipH = 26.0f;
+    bool pointing = false;
 
-        for (const std::string& tag : trendingTags) {
-            Vector2 ts = MeasureTextEx(Theme::appFont, tag.c_str(), 12.0f, 1.0f);
-            float chipW = ts.x + 16.0f;
-            if (chipX + chipW > area.x + area.width - 8.0f) break;
+    if (hasQuery && CheckCollisionPointRec(mouse, clearSearchBtn.getBounds())) {
+        pointing = true;
+    }
 
-            Rectangle chipRect = { chipX, chipY, chipW, chipH };
-            if (CheckCollisionPointRec(mouse, chipRect)) {
+    float chipX = area.x + 10.0f;
+    float chipY = area.y + SEARCH_BAR_H + 5.0f;
+    float chipH = 26.0f;
+
+    for (size_t t = 0; t < trendingTags.size(); ++t) {
+        const std::string& tag = trendingTags[t];
+        Vector2 ts = MeasureTextEx(Theme::appFont, tag.c_str(), 12.0f, 1.0f);
+        float chipW = ts.x + 16.0f;
+        if (chipX + chipW > area.x + area.width - 8.0f) break;
+
+        Rectangle chipRect = { chipX, chipY, chipW, chipH };
+        if (CheckCollisionPointRec(mouse, chipRect)) {
+            pointing = true;
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
                 if (activeTag == tag) {
                     activeTag.clear();
                 }
@@ -223,18 +307,17 @@ void ExploreScreen::update() {
                 scrollView.resetScroll();
                 break;
             }
-            chipX += chipW + 6.0f;
         }
+        chipX += chipW + 6.0f;
     }
 
     refreshResults();
 
-    // Calculate scrollable height (matched user cards + post grid)
     float usersSectionH = matchedUsers.empty()
         ? 0.0f
         : (static_cast<float>(matchedUsers.size()) * (USER_ROW_H + 6.0f) + 10.0f);
 
-    float tileSize = (COLUMN_WIDTH - (COLUMNS - 1) * GAP) / (float)COLUMNS;
+    float tileSize = (area.width - (COLUMNS - 1) * GAP) / (float)COLUMNS;
     int totalRows = ((int)visiblePosts.size() + COLUMNS - 1) / COLUMNS;
     float gridHeight = totalRows * tileSize + (totalRows > 0 ? (totalRows - 1) * GAP : 0.0f);
 
@@ -242,45 +325,46 @@ void ExploreScreen::update() {
     scrollView.setContentHeight(usersSectionH + gridHeight + 8.0f);
     scrollView.update();
 
-    if (CheckCollisionPointRec(mouse, gridArea) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+    if (CheckCollisionPointRec(mouse, gridArea)) {
         float offset = scrollView.getScrollOffset();
 
-        // Check matched user card clicks
         if (!matchedUsers.empty()) {
             float userY = gridArea.y + 4.0f - offset;
-            for (Account* acc : matchedUsers) {
+            for (size_t i = 0; i < matchedUsers.size(); ++i) {
+                Account* acc = matchedUsers[i];
                 Rectangle cardRect = { gridArea.x + 10.0f, userY, gridArea.width - 20.0f, USER_ROW_H };
                 if (CheckCollisionPointRec(mouse, cardRect)) {
-                    if (onUserSelected) {
+                    pointing = true;
+                    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && onUserSelected) {
                         onUserSelected(acc);
+                        return;
                     }
-                    return;
                 }
                 userY += USER_ROW_H + 6.0f;
             }
         }
 
-        // Check post grid tile clicks
         float gridStartY = gridArea.y + usersSectionH - offset;
         for (int i = 0; i < (int)visiblePosts.size(); i++) {
             int row = i / COLUMNS;
             int col = i % COLUMNS;
-
             Rectangle tileRect = {
                 gridArea.x + col * (tileSize + GAP),
                 gridStartY + row * (tileSize + GAP),
                 tileSize,
                 tileSize
             };
-
             if (CheckCollisionPointRec(mouse, tileRect)) {
-                if (onPostSelected) {
+                pointing = true;
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && onPostSelected) {
                     onPostSelected(visiblePosts[i]);
+                    break;
                 }
-                break;
             }
         }
     }
+
+    SetMouseCursor(pointing ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
 }
 
 void ExploreScreen::drawUserCard(Account* acc, Rectangle cardRect, bool isHovered) const {
@@ -289,7 +373,7 @@ void ExploreScreen::drawUserCard(Account* acc, Rectangle cardRect, bool isHovere
     DrawRectangleRounded(cardRect, 0.2f, 6, isHovered ? Theme::surfaceHover() : Theme::surface());
     DrawRectangleRoundedLinesEx(cardRect, 0.2f, 6, 1.0f, Theme::border());
 
-    char initial[2] = { acc->getDisplayName().empty() ? '?' : static_cast<char>(std::toupper(acc->getDisplayName()[0])), '\0' };
+    char initial[2] = { acc->getDisplayName().empty() ? '?' : toUpperAscii(acc->getDisplayName()[0]), '\0' };
     Vector2 center = { cardRect.x + 26.0f, cardRect.y + cardRect.height * 0.5f };
     DrawCircleV(center, 18.0f, Theme::accent());
     Vector2 initSize = MeasureTextEx(Theme::appFont, initial, 15.0f, 1.0f);
@@ -343,13 +427,8 @@ void ExploreScreen::drawTile(Post* post, Rectangle tileRect, bool isHovered) con
         if (photo && !photo->getImagePath().empty()) {
             Texture2D tex = ImageStore::getTexture(photo->getImagePath());
             if (tex.id > 0) {
-                float side = (float)std::min(tex.width, tex.height);
-                Rectangle src = {
-                    (tex.width - side) / 2.0f,
-                    (tex.height - side) / 2.0f,
-                    side,
-                    side
-                };
+                float side = (float)minInt(tex.width, tex.height);
+                Rectangle src = { (tex.width - side) / 2.0f, (tex.height - side) / 2.0f, side, side };
                 DrawTexturePro(tex, src, tileRect, { 0, 0 }, 0.0f, WHITE);
                 drewPhoto = true;
             }
@@ -417,15 +496,10 @@ void ExploreScreen::draw() const {
     Rectangle gridArea = getGridArea();
     DrawRectangleRec(area, Theme::background());
 
-    // Top search bar & #hashtag chips header
     Rectangle topHeader = { area.x, area.y, area.width, SEARCH_BAR_H + CHIP_BAR_H };
     DrawRectangleRec(topHeader, Theme::surface());
-    DrawLineEx(
-        { topHeader.x, topHeader.y + topHeader.height },
-        { topHeader.x + topHeader.width, topHeader.y + topHeader.height },
-        1.0f,
-        Theme::border()
-    );
+    DrawLineEx({ topHeader.x, topHeader.y + topHeader.height },
+        { topHeader.x + topHeader.width, topHeader.y + topHeader.height }, 1.0f, Theme::border());
 
     searchBox.draw();
     bool hasQuery = !searchBox.getText().empty() || !activeTag.empty();
@@ -433,13 +507,13 @@ void ExploreScreen::draw() const {
         clearSearchBtn.draw();
     }
 
-    // Draw #hashtag filter chips
     Vector2 mouse = GetMousePosition();
     float chipX = area.x + 10.0f;
     float chipY = area.y + SEARCH_BAR_H + 5.0f;
     float chipH = 26.0f;
 
-    for (const std::string& tag : trendingTags) {
+    for (size_t t = 0; t < trendingTags.size(); ++t) {
+        const std::string& tag = trendingTags[t];
         Vector2 ts = MeasureTextEx(Theme::appFont, tag.c_str(), 12.0f, 1.0f);
         float chipW = ts.x + 16.0f;
         if (chipX + chipW > area.x + area.width - 8.0f) break;
@@ -461,14 +535,12 @@ void ExploreScreen::draw() const {
     if (visiblePosts.empty() && matchedUsers.empty()) {
         const char* emptyMsg = hasQuery
             ? "No matching users or posts found"
-            : "No public posts to explore yet";
+            : "No posts yet";
         Vector2 msgSize = MeasureTextEx(Theme::appFont, emptyMsg, 16.0f, 1.0f);
         DrawTextEx(Theme::appFont,
             emptyMsg,
             { gridArea.x + (gridArea.width - msgSize.x) / 2.0f, gridArea.y + gridArea.height / 2.0f - msgSize.y / 2.0f },
-            16.0f,
-            1.0f,
-            Theme::secondaryText());
+            16.0f, 1.0f, Theme::secondaryText());
         return;
     }
 
@@ -480,7 +552,8 @@ void ExploreScreen::draw() const {
     float usersSectionH = 0.0f;
     if (!matchedUsers.empty()) {
         float userY = gridArea.y + 4.0f - offset;
-        for (Account* acc : matchedUsers) {
+        for (size_t i = 0; i < matchedUsers.size(); ++i) {
+            Account* acc = matchedUsers[i];
             Rectangle cardRect = { gridArea.x + 10.0f, userY, gridArea.width - 20.0f, USER_ROW_H };
             if (cardRect.y + cardRect.height >= gridArea.y && cardRect.y <= gridArea.y + gridArea.height) {
                 bool isHovered = mouseInGrid && CheckCollisionPointRec(mouse, cardRect);
@@ -491,28 +564,50 @@ void ExploreScreen::draw() const {
         usersSectionH = static_cast<float>(matchedUsers.size()) * (USER_ROW_H + 6.0f) + 10.0f;
     }
 
-    float tileSize = (COLUMN_WIDTH - (COLUMNS - 1) * GAP) / (float)COLUMNS;
+    float tileSize = (area.width - (COLUMNS - 1) * GAP) / (float)COLUMNS;
     float gridStartY = gridArea.y + usersSectionH - offset;
 
     for (int i = 0; i < (int)visiblePosts.size(); i++) {
         int row = i / COLUMNS;
         int col = i % COLUMNS;
-
         Rectangle tileRect = {
             gridArea.x + col * (tileSize + GAP),
             gridStartY + row * (tileSize + GAP),
             tileSize,
             tileSize
         };
-
         if (tileRect.y + tileRect.height < gridArea.y || tileRect.y > gridArea.y + gridArea.height) {
             continue;
         }
-
         bool isHovered = mouseInGrid && CheckCollisionPointRec(mouse, tileRect);
         drawTile(visiblePosts[i], tileRect, isHovered);
     }
 
     scrollView.endClip();
     scrollView.draw();
+
+    if (hasQuery) {
+        drawHoverTooltip(mouse, clearSearchBtn.getBounds(), "Clear search");
+    }
+    if (mouseInGrid) {
+        if (!matchedUsers.empty()) {
+            float userY = gridArea.y + 4.0f - offset;
+            for (size_t i = 0; i < matchedUsers.size(); ++i) {
+                Rectangle cardRect = { gridArea.x + 10.0f, userY, gridArea.width - 20.0f, USER_ROW_H };
+                drawHoverTooltip(mouse, cardRect, "Open profile");
+                userY += USER_ROW_H + 6.0f;
+            }
+        }
+        for (int i = 0; i < (int)visiblePosts.size(); i++) {
+            int row = i / COLUMNS;
+            int col = i % COLUMNS;
+            Rectangle tileRect = {
+                gridArea.x + col * (tileSize + GAP),
+                gridStartY + row * (tileSize + GAP),
+                tileSize,
+                tileSize
+            };
+            drawHoverTooltip(mouse, tileRect, "Open post");
+        }
+    }
 }

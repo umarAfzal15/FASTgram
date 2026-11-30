@@ -2,8 +2,48 @@
 #include "../../core/Theme.h"
 #include "../../models/PhotoPost.h"
 #include "../../services/TextFileManager.h"
-#include <algorithm>
-#include <cctype>
+
+namespace {
+    float minFloat(float a, float b) {
+        return (a < b) ? a : b;
+    }
+
+    float maxFloat(float a, float b) {
+        return (a > b) ? a : b;
+    }
+
+    int minInt(int a, int b) {
+        return (a < b) ? a : b;
+    }
+
+    char toUpperAscii(char c) {
+        if (c >= 'a' && c <= 'z') return static_cast<char>(c - ('a' - 'A'));
+        return c;
+    }
+
+    void drawHoverTooltip(Vector2 mouse, Rectangle bounds, const char* tip) {
+        if (!tip || !CheckCollisionPointRec(mouse, bounds)) return;
+        float fontSize = 12.0f;
+        Vector2 sz = MeasureTextEx(Theme::appFont, tip, fontSize, 1.0f);
+        float padX = 8.0f;
+        float padY = 5.0f;
+        float boxW = sz.x + padX * 2.0f;
+        float boxH = sz.y + padY * 2.0f;
+        float sw = (float)GetScreenWidth();
+        float sh = (float)GetScreenHeight();
+        float x = mouse.x + 12.0f;
+        float y = mouse.y - boxH - 6.0f;
+        if (x + boxW > sw - 6.0f) x = sw - boxW - 6.0f;
+        if (x < 6.0f) x = 6.0f;
+        if (y < 6.0f) y = mouse.y + 16.0f;
+        if (y + boxH > sh - 6.0f) y = sh - boxH - 6.0f;
+
+        Rectangle r = { x, y, boxW, boxH };
+        DrawRectangleRounded(r, 0.3f, 6, { 15, 15, 19, 240 });
+        DrawRectangleRoundedLinesEx(r, 0.3f, 6, 1.0f, Theme::accent());
+        DrawTextEx(Theme::appFont, tip, { x + padX, y + padY }, fontSize, 1.0f, WHITE);
+    }
+}
 
 ProfileScreen::ProfileScreen(int userId,
     UserManager* users,
@@ -58,8 +98,8 @@ void ProfileScreen::setOnEditProfile(std::function<void()> callback) {
 Rectangle ProfileScreen::getContentArea() const {
     float screenW = static_cast<float>(GetScreenWidth());
     float screenH = static_cast<float>(GetScreenHeight());
-    float appWidth = (screenW < COLUMN_WIDTH) ? screenW : COLUMN_WIDTH;
-    float colX = (screenW - appWidth) / 2.0f;
+    float appWidth = minFloat(screenW, COLUMN_WIDTH);
+    float colX = (screenW - appWidth) * 0.5f;
     if (colX < 0.0f) colX = 0.0f;
 
     float topBarH = 56.0f;
@@ -73,10 +113,10 @@ Rectangle ProfileScreen::getContentArea() const {
 std::string ProfileScreen::makeInitials(const std::string& name) const {
     if (name.empty()) return "U";
     std::string result;
-    result += (char)std::toupper((unsigned char)name[0]);
+    result += toUpperAscii(name[0]);
     for (size_t i = 1; i < name.size(); i++) {
         if (name[i - 1] == ' ' && name[i] != ' ') {
-            result += (char)std::toupper((unsigned char)name[i]);
+            result += toUpperAscii(name[i]);
             break;
         }
     }
@@ -107,14 +147,14 @@ void ProfileScreen::updateLayout(bool isOwnProfile) {
     y += 46.0f;
 
     float statX = x + 92.0f;
-    float statW = (innerW - 92.0f) / 3.0f;
+    float statW = maxFloat(40.0f, (innerW - 92.0f) / 3.0f);
     postsStatRect = { statX, y + 6.0f, statW, 56.0f };
     followersStatRect = { statX + statW, y + 6.0f, statW, 56.0f };
     followingStatRect = { statX + statW * 2.0f, y + 6.0f, statW, 56.0f };
     y += 126.0f;
 
     if (isOwnProfile) {
-        float halfW = (innerW - 10.0f) / 2.0f;
+        float halfW = maxFloat(60.0f, (innerW - 10.0f) / 2.0f);
         editBtn.setBounds({ x, y, halfW, 36.0f });
         exportBtn.setBounds({ x + halfW + 10.0f, y, halfW, 36.0f });
     }
@@ -204,18 +244,25 @@ void ProfileScreen::update() {
 
     bool allowed = canViewFullProfile(target);
     Vector2 mouse = GetMousePosition();
+    bool pointing = CheckCollisionPointRec(mouse, backBtn.getBounds())
+        || (isOwnProfile && (CheckCollisionPointRec(mouse, editBtn.getBounds()) || CheckCollisionPointRec(mouse, exportBtn.getBounds())))
+        || (!isOwnProfile && viewerUserId != -1 && CheckCollisionPointRec(mouse, followBtn.getBounds()));
 
-    if (allowed && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        if (CheckCollisionPointRec(mouse, followersStatRect) && onOpenPeopleList) {
-            onOpenPeopleList(profileUserId, PeopleListMode::Followers);
-            return;
-        }
-        if (CheckCollisionPointRec(mouse, followingStatRect) && onOpenPeopleList) {
-            onOpenPeopleList(profileUserId, PeopleListMode::Following);
-            return;
-        }
-    }
     if (allowed) {
+        if (CheckCollisionPointRec(mouse, followersStatRect) || CheckCollisionPointRec(mouse, followingStatRect)) {
+            pointing = true;
+        }
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (CheckCollisionPointRec(mouse, followersStatRect) && onOpenPeopleList) {
+                onOpenPeopleList(profileUserId, PeopleListMode::Followers);
+                return;
+            }
+            if (CheckCollisionPointRec(mouse, followingStatRect) && onOpenPeopleList) {
+                onOpenPeopleList(profileUserId, PeopleListMode::Following);
+                return;
+            }
+        }
+
         Rectangle gridArea = scrollView.getBounds();
         float tileSize = (gridArea.width - (COLUMNS - 1) * GAP) / (float)COLUMNS;
         int totalRows = ((int)userPosts.size() + COLUMNS - 1) / COLUMNS;
@@ -223,7 +270,7 @@ void ProfileScreen::update() {
         scrollView.setContentHeight(totalHeight);
         scrollView.update();
 
-        if (CheckCollisionPointRec(mouse, gridArea) && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        if (CheckCollisionPointRec(mouse, gridArea)) {
             float offset = scrollView.getScrollOffset();
             for (int i = 0; i < (int)userPosts.size(); i++) {
                 int row = i / COLUMNS;
@@ -235,15 +282,17 @@ void ProfileScreen::update() {
                     tileSize
                 };
                 if (CheckCollisionPointRec(mouse, tileRect)) {
-                    if (onPostSelected && userPosts[i]) {
+                    pointing = true;
+                    if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && onPostSelected && userPosts[i]) {
                         onPostSelected(userPosts[i]->getId());
+                        break;
                     }
-                    break;
                 }
             }
         }
     }
 
+    SetMouseCursor(pointing ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
     toast.update();
 }
 
@@ -282,13 +331,8 @@ void ProfileScreen::drawTile(Post* post, Rectangle tileRect, bool isHovered) con
         if (photo && !photo->getImagePath().empty()) {
             Texture2D tex = ImageStore::getTexture(photo->getImagePath());
             if (tex.id > 0) {
-                float side = (float)std::min(tex.width, tex.height);
-                Rectangle src = {
-                    (tex.width - side) / 2.0f,
-                    (tex.height - side) / 2.0f,
-                    side,
-                    side
-                };
+                float side = (float)minInt(tex.width, tex.height);
+                Rectangle src = { (tex.width - side) / 2.0f, (tex.height - side) / 2.0f, side, side };
                 DrawTexturePro(tex, src, tileRect, { 0, 0 }, 0.0f, WHITE);
                 drewPhoto = true;
             }
@@ -383,8 +427,27 @@ void ProfileScreen::draw() const {
     float x = area.x + pad;
     float headerY = backBounds.y + 46.0f;
 
-    Avatar avatar({ x, headerY, 72.0f, 72.0f }, makeInitials(target->getDisplayName()));
-    avatar.draw();
+    Rectangle avatarRect = { x, headerY, 72.0f, 72.0f };
+    bool drewAvatar = false;
+    const std::string& avatarPath = target->getAvatarPath();
+    if (!avatarPath.empty()) {
+        Texture2D tex = ImageStore::getTexture(avatarPath);
+        if (IsTextureValid(tex) && tex.width > 0 && tex.height > 0) {
+            float side = (tex.width < tex.height) ? (float)tex.width : (float)tex.height;
+            Rectangle src = {
+                ((float)tex.width - side) * 0.5f,
+                ((float)tex.height - side) * 0.5f,
+                side,
+                side
+            };
+            DrawTexturePro(tex, src, avatarRect, { 0.0f, 0.0f }, 0.0f, WHITE);
+            drewAvatar = true;
+        }
+    }
+    if (!drewAvatar) {
+        Avatar avatar(avatarRect, makeInitials(target->getDisplayName()));
+        avatar.draw();
+    }
 
     bool isOwnProfile = (viewerUserId != -1 && viewerUserId == profileUserId);
     bool allowed = canViewFullProfile(target);
@@ -475,4 +538,27 @@ void ProfileScreen::draw() const {
     scrollView.endClip();
     scrollView.draw();
     toast.draw();
+
+    drawHoverTooltip(mouse, backBtn.getBounds(), "Go back");
+    if (isOwnProfile) {
+        drawHoverTooltip(mouse, editBtn.getBounds(), "Edit profile");
+        drawHoverTooltip(mouse, exportBtn.getBounds(), "Export summary");
+    }
+    if (allowed) {
+        drawHoverTooltip(mouse, followersStatRect, "View followers");
+        drawHoverTooltip(mouse, followingStatRect, "View following");
+        if (mouseInGrid) {
+            for (int i = 0; i < (int)userPosts.size(); i++) {
+                int row = i / COLUMNS;
+                int col = i % COLUMNS;
+                Rectangle tileRect = {
+                    gridArea.x + col * (tileSize + GAP),
+                    gridArea.y + row * (tileSize + GAP) - offset,
+                    tileSize,
+                    tileSize
+                };
+                drawHoverTooltip(mouse, tileRect, "Open post");
+            }
+        }
+    }
 }

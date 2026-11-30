@@ -2,7 +2,6 @@
 #include "raylib.h"
 
 #include "../../models/PhotoPost.h"
-
 #include "../../models/Post.h"
 #include "../../models/Account.h"
 #include "../../models/SocialGraph.h"
@@ -16,7 +15,42 @@
 #include "MainShellScreen.h"
 #include "../../core/Logger.h"
 
+#include <cmath>
 #include <vector>
+
+namespace {
+    Rectangle centeredColumn(float screenW, float screenH, float topOffset, float height) {
+        float maxW = 480.0f;
+        float w = (screenW < maxW) ? screenW : maxW;
+        float x = (screenW - w) * 0.5f;
+        if (x < 0.0f) x = 0.0f;
+        float h = (height < 100.0f) ? 100.0f : height;
+        return { x, topOffset, w, h };
+    }
+
+    void drawHoverTooltip(Vector2 mouse, Rectangle bounds, const char* tip) {
+        if (!tip || !CheckCollisionPointRec(mouse, bounds)) return;
+        float fontSize = 12.0f;
+        Vector2 sz = MeasureTextEx(Theme::appFont, tip, fontSize, 1.0f);
+        float padX = 8.0f;
+        float padY = 5.0f;
+        float boxW = sz.x + padX * 2.0f;
+        float boxH = sz.y + padY * 2.0f;
+        float sw = (float)GetScreenWidth();
+        float sh = (float)GetScreenHeight();
+        float x = mouse.x + 12.0f;
+        float y = mouse.y - boxH - 6.0f;
+        if (x + boxW > sw - 6.0f) x = sw - boxW - 6.0f;
+        if (x < 6.0f) x = 6.0f;
+        if (y < 6.0f) y = mouse.y + 16.0f;
+        if (y + boxH > sh - 6.0f) y = sh - boxH - 6.0f;
+
+        Rectangle r = { x, y, boxW, boxH };
+        DrawRectangleRounded(r, 0.3f, 6, { 15, 15, 19, 240 });
+        DrawRectangleRoundedLinesEx(r, 0.3f, 6, 1.0f, Theme::accent());
+        DrawTextEx(Theme::appFont, tip, { x + padX, y + padY }, fontSize, 1.0f, WHITE);
+    }
+}
 
 HomeScreen::HomeScreen(MainShellScreen* shell,
     PostManager* postMgr,
@@ -25,7 +59,7 @@ HomeScreen::HomeScreen(MainShellScreen* shell,
     Account* user,
     UserManager* userMgr)
     : followingSorter(graph, user != nullptr ? user->getId() : -1),
-    feedScroll(shell != nullptr ? shell->getContentBounds() : Rectangle{ 0, 60, 600, 680 }) {
+    feedScroll(shell != nullptr ? shell->getContentBounds() : Rectangle{ 0, 60, 480, 680 }) {
     mainShell = shell;
     postManager = postMgr;
     socialGraph = graph;
@@ -58,14 +92,10 @@ void HomeScreen::rebuildFeed() {
     }
 
     int viewerId = currentUser->getId();
-
     int totalPosts = postManager->getPostCount();
     for (int i = 0; i < totalPosts; i++) {
         Post* post = postManager->getPostByIndex(i);
-
-        if (post == nullptr) {
-            continue;
-        }
+        if (post == nullptr) continue;
 
         int authorId = post->getAuthorId();
         bool isOwnerPrivate = false;
@@ -98,7 +128,10 @@ void HomeScreen::rebuildFeed() {
         }
     }
 
-    float cardWidth = (mainShell != nullptr) ? (mainShell->getContentBounds().width - 40.0f) : 560.0f;
+    float colW = (mainShell != nullptr)
+        ? std::min(mainShell->getContentBounds().width, 480.0f)
+        : std::min((float)GetScreenWidth(), 480.0f);
+    float cardWidth = colW - 32.0f;
     float cardSpacing = 12.0f;
     float totalHeight = 0.0f;
 
@@ -111,38 +144,23 @@ void HomeScreen::rebuildFeed() {
 }
 
 void HomeScreen::setSortMode(int index) {
-    if (index < 0 || index > 2) {
-        return;
-    }
-
-    if (activeSortIndex == index) {
+    if (index < 0 || index > 2 || activeSortIndex == index) {
         return;
     }
 
     activeSortIndex = index;
-
-    if (index == 0) {
-        activeSorter = &newestSorter;
-    }
-    else if (index == 1) {
-        activeSorter = &mostLikedSorter;
-    }
-    else if (index == 2) {
-        activeSorter = &followingSorter;
-    }
+    if (index == 0) activeSorter = &newestSorter;
+    else if (index == 1) activeSorter = &mostLikedSorter;
+    else activeSorter = &followingSorter;
 
     rebuildFeed();
 }
 
 void HomeScreen::handleSortBarInput(Rectangle bounds) {
-    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        return;
-    }
+    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
 
     Vector2 mousePos = GetMousePosition();
-    if (!CheckCollisionPointRec(mousePos, bounds)) {
-        return;
-    }
+    if (!CheckCollisionPointRec(mousePos, bounds)) return;
 
     const int tabCount = 3;
     float paddingX = 12.0f;
@@ -153,9 +171,7 @@ void HomeScreen::handleSortBarInput(Rectangle bounds) {
     float tabY = bounds.y + 6.0f;
 
     for (int i = 0; i < tabCount; i++) {
-        float tabX = bounds.x + paddingX + i * (tabWidth + gap);
-        Rectangle tabRect = { tabX, tabY, tabWidth, tabHeight };
-
+        Rectangle tabRect = { bounds.x + paddingX + i * (tabWidth + gap), tabY, tabWidth, tabHeight };
         if (CheckCollisionPointRec(mousePos, tabRect)) {
             setSortMode(i);
             break;
@@ -164,18 +180,11 @@ void HomeScreen::handleSortBarInput(Rectangle bounds) {
 }
 
 void HomeScreen::handlePostCardInput(Post* post, Rectangle cardRect) {
-    if (post == nullptr || currentUser == nullptr) {
-        return;
-    }
-
-    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-        return;
-    }
+    if (post == nullptr || currentUser == nullptr) return;
+    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
 
     Vector2 mousePos = GetMousePosition();
-    if (!CheckCollisionPointRec(mousePos, cardRect)) {
-        return;
-    }
+    if (!CheckCollisionPointRec(mousePos, cardRect)) return;
 
     int currentUserId = currentUser->getId();
     int postId = post->getId();
@@ -247,9 +256,7 @@ void HomeScreen::drawSortBar(Rectangle bounds) const {
     int fontSize = 15;
 
     for (int i = 0; i < tabCount; i++) {
-        float tabX = bounds.x + paddingX + i * (tabWidth + gap);
-        Rectangle tabRect = { tabX, tabY, tabWidth, tabHeight };
-
+        Rectangle tabRect = { bounds.x + paddingX + i * (tabWidth + gap), tabY, tabWidth, tabHeight };
         bool isSelected = (activeSortIndex == i);
         Color pillColor = isSelected ? Color{ 70, 130, 255, 255 } : Color{ 38, 38, 44, 255 };
         Color textColor = isSelected ? WHITE : Color{ 175, 175, 185, 255 };
@@ -259,15 +266,12 @@ void HomeScreen::drawSortBar(Rectangle bounds) const {
         float textWidth = MeasureTextEx(Theme::appFont, labels[i], (float)fontSize, 1.0f).x;
         float textX = tabRect.x + (tabRect.width - textWidth) * 0.5f;
         float textY = tabRect.y + (tabRect.height - fontSize) * 0.5f;
-
         DrawTextEx(Theme::appFont, labels[i], { textX, textY }, (float)fontSize, 1.0f, textColor);
     }
 }
 
 void HomeScreen::drawPostCard(const Post* post, Rectangle cardRect) const {
-    if (post == nullptr) {
-        return;
-    }
+    if (post == nullptr) return;
 
     DrawRectangleRounded(cardRect, 0.04f, 8, { 28, 28, 34, 255 });
     DrawRectangleRoundedLinesEx(cardRect, 0.04f, 8, 1.0f, { 50, 50, 58, 255 });
@@ -312,10 +316,7 @@ void HomeScreen::drawPostCard(const Post* post, Rectangle cardRect) const {
 
     float bodyY = cardRect.y + pad + headerHeight;
     DrawTextEx(Theme::appFont, post->getCaption().c_str(),
-        { cardRect.x + pad, bodyY },
-        15.0f,
-        1.0f,
-        { 225, 225, 232, 255 });
+        { cardRect.x + pad, bodyY }, 15.0f, 1.0f, { 225, 225, 232, 255 });
 
     if (post->getPostType() == PostType::Photo) {
         const PhotoPost* photoPost = static_cast<const PhotoPost*>(post);
@@ -323,7 +324,6 @@ void HomeScreen::drawPostCard(const Post* post, Rectangle cardRect) const {
         float mediaH = 190.0f;
         float mediaW = cardRect.width - (pad * 2.0f);
         Rectangle mediaRect = { cardRect.x + pad, mediaY, mediaW, mediaH };
-
         DrawRectangleRounded(mediaRect, 0.06f, 6, { 18, 18, 22, 255 });
 
         const std::string& imgPath = photoPost->getImagePath();
@@ -350,32 +350,17 @@ void HomeScreen::drawPostCard(const Post* post, Rectangle cardRect) const {
         if (!drewTexture) {
             const char* fallback = imgPath.empty() ? "No image attached" : imgPath.c_str();
             float fw = MeasureTextEx(Theme::appFont, fallback, 13.0f, 1.0f).x;
-            DrawTextEx(
-                Theme::appFont,
-                fallback,
+            DrawTextEx(Theme::appFont, fallback,
                 { mediaRect.x + (mediaRect.width - fw) * 0.5f, mediaRect.y + (mediaRect.height - 13.0f) * 0.5f },
-                13.0f,
-                1.0f,
-                { 150, 150, 165, 255 }
-            );
+                13.0f, 1.0f, { 150, 150, 165, 255 });
         }
     }
 
     float footerY = cardRect.y + cardRect.height - footerHeight;
+    DrawLine(static_cast<int>(cardRect.x + pad), static_cast<int>(footerY),
+        static_cast<int>(cardRect.x + cardRect.width - pad), static_cast<int>(footerY), { 45, 45, 52, 255 });
 
-    DrawLine(static_cast<int>(cardRect.x + pad),
-        static_cast<int>(footerY),
-        static_cast<int>(cardRect.x + cardRect.width - pad),
-        static_cast<int>(footerY),
-        { 45, 45, 52, 255 });
-
-    Rectangle likeBtnRect = {
-        cardRect.x + 12.0f,
-        footerY + 4.0f,
-        72.0f,
-        28.0f
-    };
-
+    Rectangle likeBtnRect = { cardRect.x + 12.0f, footerY + 4.0f, 72.0f, 28.0f };
     bool liked = (currentUser != nullptr) && post->isLikedBy(currentUser->getId());
     Color likeBg = liked ? Color{ 220, 65, 85, 255 } : Color{ 42, 42, 50, 255 };
     DrawRectangleRounded(likeBtnRect, 0.35f, 6, likeBg);
@@ -384,15 +369,11 @@ void HomeScreen::drawPostCard(const Post* post, Rectangle cardRect) const {
     float likeTextW = MeasureTextEx(Theme::appFont, likeLabel.c_str(), 13.0f, 1.0f).x;
     DrawTextEx(Theme::appFont, likeLabel.c_str(),
         { likeBtnRect.x + (likeBtnRect.width - likeTextW) * 0.5f, likeBtnRect.y + 7.0f },
-        13.0f,
-        1.0f,
-        WHITE);
+        13.0f, 1.0f, WHITE);
 }
 
 float HomeScreen::calculateCardHeight(const Post* post, float cardWidth) const {
-    if (post == nullptr) {
-        return 0.0f;
-    }
+    if (post == nullptr) return 0.0f;
 
     float pad = 12.0f;
     float headerHeight = 40.0f;
@@ -401,9 +382,7 @@ float HomeScreen::calculateCardHeight(const Post* post, float cardWidth) const {
     float lineHeight = 20.0f;
 
     float usableWidth = cardWidth - (pad * 2.0f);
-    if (usableWidth < 40.0f) {
-        usableWidth = 40.0f;
-    }
+    if (usableWidth < 40.0f) usableWidth = 40.0f;
 
     const std::string& caption = post->getCaption();
     int lineCount = 1;
@@ -416,7 +395,6 @@ float HomeScreen::calculateCardHeight(const Post* post, float cardWidth) const {
             currentLine.clear();
             continue;
         }
-
         currentLine += c;
         if (MeasureTextEx(Theme::appFont, currentLine.c_str(), (float)fontSize, 1.0f).x > usableWidth) {
             lineCount++;
@@ -427,7 +405,6 @@ float HomeScreen::calculateCardHeight(const Post* post, float cardWidth) const {
 
     float captionHeight = static_cast<float>(lineCount) * lineHeight;
     float mediaHeight = 0.0f;
-
     PostType type = post->getPostType();
     if (type == PostType::Photo || type == PostType::Carousel) {
         mediaHeight = 200.0f;
@@ -440,100 +417,94 @@ void HomeScreen::onEnter() {
     if (mainShell != nullptr) {
         Rectangle content = mainShell->getContentBounds();
         float sortBarHeight = 48.0f;
-        Rectangle scrollBounds = {
-            content.x,
-            content.y + sortBarHeight,
-            content.width,
-            content.height - sortBarHeight
-        };
-        feedScroll.setBounds(scrollBounds);
+        Rectangle col = centeredColumn(content.width, content.height, content.y, content.height);
+        col.x = (mainShell->getContentBounds().width < 480.0f)
+            ? mainShell->getContentBounds().x
+            : (mainShell->getContentBounds().x + (mainShell->getContentBounds().width - 480.0f) * 0.5f);
+        col.width = std::min(mainShell->getContentBounds().width, 480.0f);
+        feedScroll.setBounds({ col.x, col.y + sortBarHeight, col.width, col.height - sortBarHeight });
     }
-
     rebuildFeed();
 }
 
 void HomeScreen::update() {
-    Rectangle content = (mainShell != nullptr)
+    Rectangle raw = (mainShell != nullptr)
         ? mainShell->getContentBounds()
-        : Rectangle{ 0.0f, 60.0f, 600.0f, 680.0f };
+        : Rectangle{ 0.0f, 56.0f, (float)GetScreenWidth(), (float)GetScreenHeight() - 112.0f };
 
+    float colW = std::min(raw.width, 480.0f);
+    float colX = raw.x + (raw.width - colW) * 0.5f;
     float sortBarHeight = 48.0f;
-    Rectangle sortBarBounds = {
-        content.x,
-        content.y,
-        content.width,
-        sortBarHeight
-    };
 
-    Rectangle scrollBounds = {
-        content.x,
-        content.y + sortBarHeight,
-        content.width,
-        content.height - sortBarHeight
-    };
+    Rectangle sortBarBounds = { colX, raw.y, colW, sortBarHeight };
+    Rectangle scrollBounds = { colX, raw.y + sortBarHeight, colW, std::max(80.0f, raw.height - sortBarHeight) };
 
     handleSortBarInput(sortBarBounds);
+    feedScroll.setBounds(scrollBounds);
     feedScroll.update();
 
     Vector2 mousePos = GetMousePosition();
-    if (!CheckCollisionPointRec(mousePos, scrollBounds)) {
-        return;
+    bool pointing = false;
+
+    if (CheckCollisionPointRec(mousePos, sortBarBounds)) {
+        const int tabCount = 3;
+        float paddingX = 12.0f;
+        float gap = 8.0f;
+        float tabWidth = (sortBarBounds.width - paddingX * 2.0f - gap * (tabCount - 1)) / (float)tabCount;
+        for (int i = 0; i < tabCount; i++) {
+            Rectangle r = { sortBarBounds.x + paddingX + i * (tabWidth + gap), sortBarBounds.y + 6.0f, tabWidth, sortBarBounds.height - 12.0f };
+            if (CheckCollisionPointRec(mousePos, r)) pointing = true;
+        }
     }
 
-    float padX = 20.0f;
-    float cardWidth = content.width - (padX * 2.0f);
-    float cardSpacing = 12.0f;
-    float currentY = scrollBounds.y + 12.0f - feedScroll.getScrollOffset();
+    if (CheckCollisionPointRec(mousePos, scrollBounds)) {
+        float padX = 16.0f;
+        float cardWidth = scrollBounds.width - padX * 2.0f;
+        float cardSpacing = 12.0f;
+        float currentY = scrollBounds.y + 12.0f - feedScroll.getScrollOffset();
 
-    for (int i = 0; i < visiblePostCount; i++) {
-        Post* post = visiblePosts[i];
-        if (post == nullptr) {
-            continue;
+        for (int i = 0; i < visiblePostCount; i++) {
+            Post* post = visiblePosts[i];
+            if (post == nullptr) continue;
+
+            float cardHeight = calculateCardHeight(post, cardWidth);
+            Rectangle cardRect = { scrollBounds.x + padX, currentY, cardWidth, cardHeight };
+
+            if (cardRect.y + cardRect.height >= scrollBounds.y && cardRect.y <= scrollBounds.y + scrollBounds.height) {
+                Rectangle headerRect = { cardRect.x + 12.0f, cardRect.y + 8.0f, cardRect.width - 80.0f, 36.0f };
+                Rectangle likeRect = { cardRect.x + 12.0f, cardRect.y + cardRect.height - 32.0f, 72.0f, 28.0f };
+                if (CheckCollisionPointRec(mousePos, headerRect) || CheckCollisionPointRec(mousePos, likeRect)) {
+                    pointing = true;
+                }
+                handlePostCardInput(post, cardRect);
+            }
+
+            currentY += cardHeight + cardSpacing;
         }
-
-        float cardHeight = calculateCardHeight(post, cardWidth);
-        Rectangle cardRect = {
-            content.x + padX,
-            currentY,
-            cardWidth,
-            cardHeight
-        };
-
-        if (cardRect.y + cardRect.height >= scrollBounds.y &&
-            cardRect.y <= scrollBounds.y + scrollBounds.height) {
-            handlePostCardInput(post, cardRect);
-        }
-
-        currentY += cardHeight + cardSpacing;
     }
+
+    SetMouseCursor(pointing ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
 }
 
 void HomeScreen::draw() const {
-    Rectangle content = (mainShell != nullptr)
+    Rectangle raw = (mainShell != nullptr)
         ? mainShell->getContentBounds()
-        : Rectangle{ 0.0f, 60.0f, 600.0f, 680.0f };
+        : Rectangle{ 0.0f, 56.0f, (float)GetScreenWidth(), (float)GetScreenHeight() - 112.0f };
 
-    DrawRectangleRec(content, { 18, 18, 22, 255 });
-
+    float colW = std::min(raw.width, 480.0f);
+    float colX = raw.x + (raw.width - colW) * 0.5f;
     float sortBarHeight = 48.0f;
-    Rectangle sortBarBounds = {
-        content.x,
-        content.y,
-        content.width,
-        sortBarHeight
-    };
 
-    Rectangle scrollBounds = {
-        content.x,
-        content.y + sortBarHeight,
-        content.width,
-        content.height - sortBarHeight
-    };
+    Rectangle colBounds = { colX, raw.y, colW, raw.height };
+    Rectangle sortBarBounds = { colX, raw.y, colW, sortBarHeight };
+    Rectangle scrollBounds = { colX, raw.y + sortBarHeight, colW, std::max(80.0f, raw.height - sortBarHeight) };
+
+    DrawRectangleRec(colBounds, { 18, 18, 22, 255 });
 
     feedScroll.beginClip();
 
     if (visiblePostCount == 0) {
-        const char* emptyMsg = "No posts to show yet.";
+        const char* emptyMsg = "No posts yet";
         int fontSize = 16;
         float textW = MeasureTextEx(Theme::appFont, emptyMsg, (float)fontSize, 1.0f).x;
         float textX = scrollBounds.x + (scrollBounds.width - textW) * 0.5f;
@@ -541,27 +512,19 @@ void HomeScreen::draw() const {
         DrawTextEx(Theme::appFont, emptyMsg, { textX, textY }, (float)fontSize, 1.0f, { 140, 140, 150, 255 });
     }
     else {
-        float padX = 20.0f;
-        float cardWidth = content.width - (padX * 2.0f);
+        float padX = 16.0f;
+        float cardWidth = scrollBounds.width - padX * 2.0f;
         float cardSpacing = 12.0f;
         float currentY = scrollBounds.y + 12.0f - feedScroll.getScrollOffset();
 
         for (int i = 0; i < visiblePostCount; i++) {
             const Post* post = visiblePosts[i];
-            if (post == nullptr) {
-                continue;
-            }
+            if (post == nullptr) continue;
 
             float cardHeight = calculateCardHeight(post, cardWidth);
-            Rectangle cardRect = {
-                content.x + padX,
-                currentY,
-                cardWidth,
-                cardHeight
-            };
+            Rectangle cardRect = { scrollBounds.x + padX, currentY, cardWidth, cardHeight };
 
-            if (cardRect.y + cardRect.height >= scrollBounds.y &&
-                cardRect.y <= scrollBounds.y + scrollBounds.height) {
+            if (cardRect.y + cardRect.height >= scrollBounds.y && cardRect.y <= scrollBounds.y + scrollBounds.height) {
                 drawPostCard(post, cardRect);
             }
 
@@ -570,7 +533,25 @@ void HomeScreen::draw() const {
     }
 
     feedScroll.endClip();
-
     feedScroll.draw();
     drawSortBar(sortBarBounds);
+
+    Vector2 mousePos = GetMousePosition();
+    if (CheckCollisionPointRec(mousePos, scrollBounds)) {
+        float padX = 16.0f;
+        float cardWidth = scrollBounds.width - padX * 2.0f;
+        float cardSpacing = 12.0f;
+        float currentY = scrollBounds.y + 12.0f - feedScroll.getScrollOffset();
+        for (int i = 0; i < visiblePostCount; i++) {
+            const Post* post = visiblePosts[i];
+            if (!post) continue;
+            float cardHeight = calculateCardHeight(post, cardWidth);
+            Rectangle cardRect = { scrollBounds.x + padX, currentY, cardWidth, cardHeight };
+            Rectangle headerRect = { cardRect.x + 12.0f, cardRect.y + 8.0f, cardRect.width - 80.0f, 36.0f };
+            Rectangle likeRect = { cardRect.x + 12.0f, cardRect.y + cardRect.height - 32.0f, 72.0f, 28.0f };
+            drawHoverTooltip(mousePos, headerRect, "View profile");
+            drawHoverTooltip(mousePos, likeRect, "Toggle like");
+            currentY += cardHeight + cardSpacing;
+        }
+    }
 }
