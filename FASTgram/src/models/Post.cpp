@@ -1,4 +1,5 @@
 #include "Post.h"
+#include "../core/BinaryIO.h"
 
 int Post::nextId = 1;
 
@@ -92,55 +93,30 @@ bool Post::isLikedBy(int userId) const {
 }
 
 bool Post::operator<(const Post& other) const {
+    if (timestamp != other.timestamp) {
+        return timestamp < other.timestamp;
+    }
     return id < other.id;
 }
 
 void Post::write(std::ostream& out) const {
-    out.write(reinterpret_cast<const char*>(&id), sizeof(id));
-    out.write(reinterpret_cast<const char*>(&authorId), sizeof(authorId));
-
-    int captionLen = static_cast<int>(caption.size());
-    out.write(reinterpret_cast<const char*>(&captionLen), sizeof(captionLen));
-    if (captionLen > 0) {
-        out.write(caption.data(), captionLen);
-    }
-
-    int likeCount = static_cast<int>(likedUserIds.size());
-    out.write(reinterpret_cast<const char*>(&likeCount), sizeof(likeCount));
-    for (int i = 0; i < likeCount; i++) {
-        int uid = likedUserIds[i];
-        out.write(reinterpret_cast<const char*>(&uid), sizeof(uid));
-    }
-
-    out.write(reinterpret_cast<const char*>(&archived), sizeof(archived));
-    out.write(reinterpret_cast<const char*>(&pinned), sizeof(pinned));
+    BinaryIO::writeInt(out, id);
+    BinaryIO::writeInt(out, authorId);
+    BinaryIO::writeString(out, caption);
+    timestamp.write(out);
+    BinaryIO::writeIntList(out, likedUserIds);
+    BinaryIO::writeBool(out, archived);
+    BinaryIO::writeBool(out, pinned);
 }
 
 void Post::read(std::istream& in) {
-    in.read(reinterpret_cast<char*>(&id), sizeof(id));
-    in.read(reinterpret_cast<char*>(&authorId), sizeof(authorId));
-
-    int captionLen = 0;
-    in.read(reinterpret_cast<char*>(&captionLen), sizeof(captionLen));
-    if (captionLen > 0) {
-        caption.resize(captionLen);
-        in.read(&caption[0], captionLen);
-    }
-    else {
-        caption = "";
-    }
-
-    int likeCount = 0;
-    in.read(reinterpret_cast<char*>(&likeCount), sizeof(likeCount));
-    likedUserIds.clear();
-    for (int i = 0; i < likeCount; i++) {
-        int uid = 0;
-        in.read(reinterpret_cast<char*>(&uid), sizeof(uid));
-        likedUserIds.push_back(uid);
-    }
-
-    in.read(reinterpret_cast<char*>(&archived), sizeof(archived));
-    in.read(reinterpret_cast<char*>(&pinned), sizeof(pinned));
+    id = BinaryIO::readInt(in);
+    authorId = BinaryIO::readInt(in);
+    caption = BinaryIO::readString(in);
+    timestamp.read(in);
+    likedUserIds = BinaryIO::readIntList(in);
+    archived = BinaryIO::readBool(in);
+    pinned = BinaryIO::readBool(in);
 
     if (id >= nextId) {
         nextId = id + 1;

@@ -154,7 +154,7 @@ Color Theme::accentHover() {
 
 Color Theme::danger() {
 	if (darkMode) {
-		return GetColor(0xFEE2E2FF);
+		return GetColor(0xDC2626FF);
 	}
 	else {
 		return GetColor(0xEF4444FF);
@@ -163,7 +163,7 @@ Color Theme::danger() {
 
 Color Theme::success() {
 	if (darkMode) {
-		return GetColor(0xD1FAE5FF);
+		return GetColor(0x059669FF);
 	}
 	else {
 		return GetColor(0x10B981FF);

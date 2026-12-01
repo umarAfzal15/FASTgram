@@ -2,6 +2,7 @@
 #include "core/PostFactory.h"
 #include "core/BinaryIO.h"
 #include "core/TextParser.h"
+#include "core/Logger.h"
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
@@ -39,6 +40,20 @@ void PostManager::addPost(Post* post)
 		throw std::invalid_argument("A post with this ID already exists");
 	}
 	posts.push_back(post);
+}
+
+int PostManager::getPostCount() const
+{
+	return static_cast<int>(posts.size());
+}
+
+Post* PostManager::getPostByIndex(int index) const
+{
+	if (index < 0 || index >= static_cast<int>(posts.size()))
+	{
+		return nullptr;
+	}
+	return posts[static_cast<std::size_t>(index)];
 }
 
 Post* PostManager::findById(int postId) const
@@ -124,6 +139,7 @@ void PostManager::deletePost(int postId, const Account& requester)
 
 	posts.erase(it);
 	pendingDeletes.push_back(PendingDelete{ target, Time::now() });
+	Logger::logPostDelete(requester.getId(), postId);
 }
 
 bool PostManager::undoDelete(int postId)
@@ -356,4 +372,21 @@ void PostManager::saveTagsFile(const std::string& dataFolder) const
 		fs::remove(finalFile);
 	}
 	fs::rename(tempFile, finalFile);
+}
+
+void PostManager::editCaption(int postId, const Account& requester, const std::string& newCaption)
+{
+	Post* target = findById(postId);
+	if (target == nullptr)
+	{
+		throw std::invalid_argument("Post not found");
+	}
+
+	if (target->getAuthorId() != requester.getId() && !requester.canDeleteAnyPost())
+	{
+		throw std::runtime_error("Not allowed to edit this post");
+	}
+
+	target->setCaption(newCaption);
+	Logger::logPostEdit(requester.getId(), postId);
 }

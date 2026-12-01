@@ -1,5 +1,5 @@
 #include "EditProfileModal.h"
-#include "../src/core/Theme.h"
+#include "../../core/Theme.h"
 
 EditProfileModal::EditProfileModal()
     : Widget({ 0, 0, 0, 0 }),
@@ -9,9 +9,10 @@ EditProfileModal::EditProfileModal()
     cancelled(false),
     pendingPrivate(false),
     errorMessage(""),
-    cardBounds({ 0, 0, 460, 380 }),
+    cardBounds({ 0, 0, 460, 455 }),
     displayNameBox({ 0, 0, 400, 42 }, "Display Name", false, 40, 18),
     bioBox({ 0, 0, 400, 42 }, "Bio (max 150 chars)", false, 150, 16),
+    avatarPathBox({ 0, 0, 400, 42 }, "Avatar image path (e.g. resources/images/pic.png)", false, 200, 15),
     privacyToggleBtn({ 0, 0, 400, 40 }, "Privacy: Public", ButtonStyle::Secondary, 16),
     saveBtn({ 0, 0, 190, 42 }, "Save Changes", ButtonStyle::Primary, 17),
     cancelBtn({ 0, 0, 190, 42 }, "Cancel", ButtonStyle::Secondary, 17)
@@ -29,7 +30,7 @@ void EditProfileModal::updateLayout()
     bounds = { 0, 0, screenW, screenH };
 
     float cardW = 460.0f;
-    float cardH = 390.0f;
+    float cardH = 455.0f;
     float cardX = (screenW - cardW) * 0.5f;
     float cardY = (screenH - cardH) * 0.5f;
     cardBounds = { cardX, cardY, cardW, cardH };
@@ -38,8 +39,9 @@ void EditProfileModal::updateLayout()
     float innerW = cardW - 60.0f;
 
     displayNameBox.setBounds({ innerX, cardY + 88.0f, innerW, 42.0f });
-    bioBox.setBounds({ innerX, cardY + 162.0f, innerW, 42.0f });
-    privacyToggleBtn.setBounds({ innerX, cardY + 224.0f, innerW, 40.0f });
+    bioBox.setBounds({ innerX, cardY + 158.0f, innerW, 42.0f });
+    avatarPathBox.setBounds({ innerX, cardY + 228.0f, innerW, 42.0f });
+    privacyToggleBtn.setBounds({ innerX, cardY + 282.0f, innerW, 40.0f });
 
     float btnW = (innerW - 16.0f) * 0.5f;
     float btnY = cardY + cardH - 64.0f;
@@ -58,10 +60,12 @@ void EditProfileModal::open(Account* account)
     {
         displayNameBox.setText(targetAccount->getDisplayName());
         bioBox.setText(targetAccount->getBio());
+        avatarPathBox.setText(targetAccount->getAvatarPath());
         pendingPrivate = targetAccount->getIsPrivate();
         privacyToggleBtn.setText(pendingPrivate ? "Account Privacy: Private" : "Account Privacy: Public");
         displayNameBox.setFocused(true);
         bioBox.setFocused(false);
+        avatarPathBox.setFocused(false);
         visible = true;
         updateLayout();
     }
@@ -77,6 +81,7 @@ void EditProfileModal::close()
     targetAccount = nullptr;
     displayNameBox.setFocused(false);
     bioBox.setFocused(false);
+    avatarPathBox.setFocused(false);
 }
 
 bool EditProfileModal::isOpen() const
@@ -122,6 +127,7 @@ void EditProfileModal::update()
 
     displayNameBox.update();
     bioBox.update();
+    avatarPathBox.update();
     privacyToggleBtn.update();
     saveBtn.update();
     cancelBtn.update();
@@ -139,13 +145,32 @@ void EditProfileModal::update()
         return;
     }
 
-    if (saveBtn.isClicked() || IsKeyPressed(KEY_ENTER))
+    if (saveBtn.isClicked())
     {
         std::string newName = displayNameBox.getText();
         if (newName.empty())
         {
             errorMessage = "Display name cannot be empty.";
             return;
+        }
+
+        std::string rawAvatar = avatarPathBox.getText();
+        if (!rawAvatar.empty() && rawAvatar != targetAccount->getAvatarPath())
+        {
+            std::string imported = ImageStore::importImage(rawAvatar, "avatars");
+            if (!imported.empty())
+            {
+                targetAccount->setAvatarPath(imported);
+            }
+            else
+            {
+                errorMessage = "Could not load avatar image from path.";
+                return;
+            }
+        }
+        else if (rawAvatar.empty())
+        {
+            targetAccount->setAvatarPath("");
         }
 
         targetAccount->setDisplayName(newName);
@@ -164,33 +189,34 @@ void EditProfileModal::draw() const
         return;
     }
 
-    // Dimmed modal backdrop
     DrawRectangleRec(bounds, { 0, 0, 0, 150 });
 
-    // Modal card
     DrawRectangleRounded(cardBounds, 0.06f, 8, WHITE);
     DrawRectangleRoundedLinesEx(cardBounds, 0.06f, 8, 1.5f, { 220, 220, 225, 255 });
 
     float innerX = cardBounds.x + 30.0f;
 
     // Header
-    DrawText("Edit Profile", static_cast<int>(innerX), static_cast<int>(cardBounds.y + 24.0f), 22, { 24, 24, 28, 255 });
+    DrawTextEx(Theme::appFont, "Edit Profile", { innerX, cardBounds.y + 24.0f }, 22.0f, 1.0f, { 24, 24, 28, 255 });
     DrawLine(static_cast<int>(cardBounds.x), static_cast<int>(cardBounds.y + 56.0f),
         static_cast<int>(cardBounds.x + cardBounds.width), static_cast<int>(cardBounds.y + 56.0f),
         { 235, 235, 240, 255 });
 
     // Labels & inputs
-    DrawText("Display Name", static_cast<int>(innerX), static_cast<int>(cardBounds.y + 68.0f), 14, { 95, 95, 105, 255 });
+    DrawTextEx(Theme::appFont, "Display Name", { innerX, cardBounds.y + 68.0f }, 14.0f, 1.0f, { 95, 95, 105, 255 });
     displayNameBox.draw();
 
-    DrawText("Bio", static_cast<int>(innerX), static_cast<int>(cardBounds.y + 142.0f), 14, { 95, 95, 105, 255 });
+    DrawTextEx(Theme::appFont, "Bio", { innerX, cardBounds.y + 138.0f }, 14.0f, 1.0f, { 95, 95, 105, 255 });
     bioBox.draw();
+
+    DrawTextEx(Theme::appFont, "Profile Picture Path", { innerX, cardBounds.y + 208.0f }, 14.0f, 1.0f, { 95, 95, 105, 255 });
+    avatarPathBox.draw();
 
     privacyToggleBtn.draw();
 
     if (!errorMessage.empty())
     {
-        DrawText(errorMessage.c_str(), static_cast<int>(innerX), static_cast<int>(cardBounds.y + 276.0f), 14, { 220, 53, 69, 255 });
+        DrawText(errorMessage.c_str(), static_cast<int>(innerX), static_cast<int>(cardBounds.y + 332.0f), 14, { 220, 53, 69, 255 });
     }
 
     cancelBtn.draw();

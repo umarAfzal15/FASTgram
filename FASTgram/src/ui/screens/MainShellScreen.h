@@ -6,8 +6,11 @@
 #include "../src/core/Theme.h"
 #include "../src/core/Logger.h"
 #include "../../services/PostManager.h"
+#include "../../services/ChatManager.h"
 #include "../../models/SocialGraph.h"
+#include "../../models/Group.h"
 #include "raylib.h"
+#include "../src/ui/Widgets/EditProfileModal.h"
 #include <string>
 #include <vector>
 
@@ -35,6 +38,8 @@ private:
 
     PostManager ownedPostManager;
     SocialGraph ownedSocialGraph;
+    ChatManager ownedChatManager;
+    std::vector<Group*> ownedStudyGroups;
 
     PostManager* postManager;
     SocialGraph* socialGraph;
@@ -49,6 +54,7 @@ private:
 
     Rectangle chatBtnBounds;
     Rectangle campusBtnBounds;
+    Rectangle settingsBtnBounds;
     Rectangle tabBtnBounds[5];
 
     Screen* tabScreens[5];
@@ -58,11 +64,13 @@ private:
 
     Toast toast;
     Modal modal;
+    EditProfileModal editProfileModal;
 
     void updateLayout();
     void drawTopBar() const;
     void drawBottomBar() const;
     void flushPendingDeletes();
+    void initDefaultStudyGroups();
     void initDefaultTabs();
 
 public:
@@ -83,6 +91,7 @@ public:
     void openPostDetail(int postId);
     void openProfile(int userId);
     void openPeopleList(int userId, PeopleListMode mode);
+    void openSociety(Group* society);
 
     Rectangle getContentBounds() const;
     void showToast(const std::string& msg, ToastType type = ToastType::Info);

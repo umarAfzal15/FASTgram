@@ -1,4 +1,5 @@
 #include "Avatar.h"
+#include "../../core/Theme.h"
 #include <cstring>
 
 Avatar::Avatar(Rectangle bounds, const std::string& initials, Color bgColor)
@@ -40,12 +41,11 @@ void Avatar::draw() const {
         DrawCircleV(center, radius, bgColor);
 
         int fontSize = static_cast<int>(bounds.height * 0.42f);
-        int textWidth = MeasureText(initials.c_str(), fontSize);
+        Vector2 textSize = MeasureTextEx(Theme::appFont, initials.c_str(), (float)fontSize, 1.0f);
 
-        int textX = static_cast<int>(center.x - (textWidth / 2.0f));
-        int textY = static_cast<int>(center.y - (fontSize / 2.0f));
-
-        DrawText(initials.c_str(), textX, textY, fontSize, WHITE);
+        float textX = center.x - textSize.x * 0.5f;
+        float textY = center.y - textSize.y * 0.5f;
+        DrawTextEx(Theme::appFont, initials.c_str(), { textX, textY }, (float)fontSize, 1.0f, WHITE);
     }
 }
 

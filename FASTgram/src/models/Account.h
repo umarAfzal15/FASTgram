@@ -12,10 +12,10 @@ private:
 	std::string displayName;
 	std::string passwordHash;
 	std::string bio;
+	std::string avatarPath;
 	bool isPrivate;
 
-	static int nextId;                       
-
+	static int nextId;    
 
 protected:
 	Account();                               
@@ -44,7 +44,11 @@ public:
 	virtual bool canDeleteAnyPost() const = 0;
 
 	static int getNextId();
-	static void setNextId(int value);        
+	static void setNextId(int value);      
+
+	const std::string& getAvatarPath() const;
+
+	void setAvatarPath(const std::string& path);
 
 	void write(std::ostream& out) const override;
 	void read(std::istream& in) override;

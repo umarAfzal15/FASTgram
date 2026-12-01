@@ -1,0 +1,34 @@
+================================================================================
+FASTgram — Third-Party Libraries, Fonts & Asset Attributions
+================================================================================
+
+1. GRAPHICS & WINDOWING FRAMEWORK
+- raylib (https://www.raylib.com/)
+  Author: Ramon Santamaria (@raysan5) and contributors
+  License: zlib/libpng License (Open Source)
+  Usage: Window management, 2D rendering, input handling, and texture loading.
+
+2. TYPOGRAPHY & FONTS
+- Lexend Deca (LexendDeca.ttf)
+  Designer: Thomas Jockin / Google Fonts
+  License: SIL Open Font License (OFL) 1.1
+  Usage: Primary UI headings and display typography.
+- Roboto (Roboto.ttf)
+  Designer: Christian Robertson / Google Fonts
+  License: Apache License 2.0
+  Usage: Body text, captions, timestamps, and secondary UI labels.
+
+3. ICONS & VECTOR GRAPHICS
+- Custom Procedural Vector Icons:
+  All navigation bar icons (Home, Explore, Create, Campus/Societies, Profile),
+  post action icons (Like, Comment, Bookmark, Share), verification badges,
+  and status indicators are custom-drawn at runtime using raylib 2D vector
+  primitives (lines, circles, triangles, and rounded rectangles) with zero
+  external icon pack dependencies.
+
+4. SAMPLE CAMPUS MEDIA & DATA
+- Sample student names, roll numbers, notices, and campus placeholder images
+  included in images/ and SampleDataSeeder.cpp were created specifically for
+  academic demonstration of the CS1004 OOP Semester Project at FAST-NUCES
+  Islamabad.
+================================================================================

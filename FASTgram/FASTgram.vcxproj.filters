@@ -231,6 +231,7 @@
     <ClCompile Include="src\models\TextPost.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+<<<<<<< HEAD
     <ClCompile Include="src\ui\screens\PeopleListScreen.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -238,11 +239,44 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\services\MostLikedSorter.cpp">
+=======
+    <ClCompile Include="src\services\BlurFilter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\BrightnessFilter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\ContrastFilter.cpp">
+>>>>>>> origin/main
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\services\FollowingOnlyFilter.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+<<<<<<< HEAD
+=======
+    <ClCompile Include="src\services\GrayscaleFilter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\MostLikedSorter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\NewestFirstSorter.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\LostFoundPost.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\models\NoticePost.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\services\TextFileManager.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ui\widgets\EditProfileModal.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+>>>>>>> origin/main
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\app\Application.h">
@@ -482,20 +516,57 @@
     <ClInclude Include="src\models\TextPost.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+<<<<<<< HEAD
     <ClInclude Include="src\ui\screens\PeopleListScreen.h">
+=======
+    <ClInclude Include="src\services\BlurFilter.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\BrightnessFilter.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\ContrastFilter.h">
+>>>>>>> origin/main
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\services\FeedSorter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+<<<<<<< HEAD
     <ClInclude Include="src\services\FollowingOnlyFilter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+=======
+    <ClInclude Include="src\services\Filter.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\FollowingOnlyFilter.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\GrayscaleFilter.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+>>>>>>> origin/main
     <ClInclude Include="src\services\MostLikedSorter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\services\NewestFirstSorter.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+<<<<<<< HEAD
+=======
+    <ClInclude Include="src\models\LostFoundPost.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\models\NoticePost.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\services\TextFileManager.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ui\widgets\EditProfileModal.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+>>>>>>> origin/main
   </ItemGroup>
 </Project>

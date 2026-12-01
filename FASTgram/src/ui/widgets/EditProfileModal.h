@@ -1,8 +1,9 @@
 #pragma once
-#include "ui/widgets/Widget.h"
-#include "ui/widgets/TextBox.h"
-#include "ui/widgets/Button.h"
-#include "models/Account.h"
+#include "Widget.h"
+#include "TextBox.h"
+#include "Button.h"
+#include "../../models/Account.h"
+#include "../../services/ImageStore.h"
 #include "raylib.h"
 #include <string>
 
@@ -18,6 +19,7 @@ private:
     Rectangle cardBounds;
     TextBox displayNameBox;
     TextBox bioBox;
+    TextBox avatarPathBox;
     Button privacyToggleBtn;
     Button saveBtn;
     Button cancelBtn;
