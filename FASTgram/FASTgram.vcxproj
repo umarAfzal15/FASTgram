@@ -187,7 +187,6 @@
     <ClCompile Include="src\services\ContrastFilter.cpp" />
     <ClCompile Include="src\services\FileManager.cpp" />
     <ClCompile Include="src\services\FollowingOnlyFilter.cpp" />
-    <ClCompile Include="src\services\GrayscaleFilter.cpp" />
     <ClCompile Include="src\services\ImageStore.cpp" />
     <ClCompile Include="src\services\MostLikedSorter.cpp" />
     <ClCompile Include="src\services\NewestFirstSorter.cpp" />
