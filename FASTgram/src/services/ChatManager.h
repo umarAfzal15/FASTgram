@@ -32,5 +32,6 @@ public:
 
 	const std::vector<Message*>& getAllMessages() const;
 	void addLoadedMessage(Message* msg);
+	void removeMessagesForUser(int userId);
 	void clearAll();
 };

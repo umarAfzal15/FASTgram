@@ -68,6 +68,11 @@ Post* PostManager::findById(int postId) const
 	return nullptr;
 }
 
+const std::vector<Post*>& PostManager::getAllPosts() const
+{
+	return posts;
+}
+
 std::vector<Post*> PostManager::getPostsByUser(int userId) const
 {
 	std::vector<Post*> result;
@@ -158,11 +163,21 @@ bool PostManager::undoDelete(int postId)
 
 void PostManager::purgeExpired()
 {
+	purgeExpired(nullptr);
+}
+
+void PostManager::purgeExpired(NotificationManager* notifications)
+{
 	std::size_t i = 0;
 	while (i < pendingDeletes.size())
 	{
 		if (Time::now() - pendingDeletes[i].deletedAt > UNDO_SECONDS)
 		{
+			int expiredPostId = pendingDeletes[i].post->getId();
+			if (notifications != nullptr)
+			{
+				notifications->removeForPost(expiredPostId);
+			}
 			delete pendingDeletes[i].post;
 			pendingDeletes.erase(pendingDeletes.begin() + static_cast<std::ptrdiff_t>(i));
 		}
@@ -173,6 +188,36 @@ void PostManager::purgeExpired()
 	}
 }
 
+void PostManager::removePostsByAuthor(int userId)
+{
+	for (int i = static_cast<int>(posts.size()) - 1; i >= 0; --i)
+	{
+		if (posts[i] != nullptr && posts[i]->getAuthorId() == userId)
+		{
+			delete posts[i];
+			posts.erase(posts.begin() + i);
+		}
+	}
+	for (int i = static_cast<int>(pendingDeletes.size()) - 1; i >= 0; --i)
+	{
+		if (pendingDeletes[i].post != nullptr && pendingDeletes[i].post->getAuthorId() == userId)
+		{
+			delete pendingDeletes[i].post;
+			pendingDeletes.erase(pendingDeletes.begin() + i);
+		}
+	}
+}
+
+void PostManager::removeLikesByUser(int userId)
+{
+	for (Post* p : posts)
+	{
+		if (p != nullptr && p->isLikedBy(userId))
+		{
+			p->toggleLike(userId);
+		}
+	}
+}
 
 void PostManager::save(const std::string& dataFolder) const
 {
@@ -215,6 +260,10 @@ void PostManager::save(const std::string& dataFolder) const
 	}
 	out.close();
 
+	if (fs::exists(finalFile))
+	{
+		fs::remove(finalFile);
+	}
 	fs::rename(tempFile, finalFile);
 
 	saveTagsFile(dataFolder);
@@ -264,6 +313,10 @@ void PostManager::load(const std::string& dataFolder)
 			std::istringstream payload(bytes, std::ios::binary);
 			p->read(payload);
 			addPost(p);
+			if (p->getId() >= Post::getNextId())
+			{
+				Post::setNextId(p->getId() + 1);
+			}
 		}
 		catch (...)
 		{
@@ -314,6 +367,10 @@ void PostManager::saveTagsFile(const std::string& dataFolder) const
 	}
 	out.close();
 
+	if (fs::exists(finalFile))
+	{
+		fs::remove(finalFile);
+	}
 	fs::rename(tempFile, finalFile);
 }
 
