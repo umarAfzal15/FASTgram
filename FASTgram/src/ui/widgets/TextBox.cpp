@@ -26,12 +26,28 @@ void TextBox::update() {
     }
 
     if (focused) {
-        int key = GetCharPressed();
-        while (key > 0) {
-            if ((key >= 32 && key <= 125) && (int)text.length() < maxLength) {
-                text += static_cast<char>(key);
+        bool ctrlHeld = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
+
+        if (!ctrlHeld) {
+            int key = GetCharPressed();
+            while (key > 0) {
+                if ((key >= 32 && key <= 126) && (int)text.length() < maxLength) {
+                    text += static_cast<char>(key);
+                }
+                key = GetCharPressed();
             }
-            key = GetCharPressed();
+        }
+
+        if (ctrlHeld && IsKeyPressed(KEY_V)) {
+            const char* clip = GetClipboardText();
+            if (clip != nullptr) {
+                for (int i = 0; clip[i] != '\0' && (int)text.length() < maxLength; i++) {
+                    unsigned char c = static_cast<unsigned char>(clip[i]);
+                    if (c >= 32 && c != 127) {
+                        text += static_cast<char>(c);
+                    }
+                }
+            }
         }
 
         if ((IsKeyPressed(KEY_BACKSPACE) || IsKeyPressedRepeat(KEY_BACKSPACE)) && !text.empty()) {

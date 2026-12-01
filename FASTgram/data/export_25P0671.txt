@@ -1,0 +1,10 @@
+=== FASTagram Profile Export ===
+Account ID   : 1
+Username     : @25P0671
+Display Name : umar afzal
+Badge        : Student
+Privacy      : Public
+Bio          : 
+Posts        : 1
+Followers    : 0
+Following    : 0

@@ -8,7 +8,7 @@
 #include "../Widgets/Modal.h"
 #include "../../services/PostManager.h"
 #include "../../services/UserManager.h"
-#include "../../models/TextFileManager.h"
+#include "../../src/services/TextFileManager.h"
 #include "../../services/ImageStore.h"
 #include "../../models/Post.h"
 #include "../../models/PhotoPost.h"

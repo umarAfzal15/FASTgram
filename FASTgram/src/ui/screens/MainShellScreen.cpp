@@ -4,9 +4,13 @@
 #include "SettingsScreen.h"
 #include "HomeScreen.h"
 #include "ExploreScreen.h"
+#include "NewPostScreen.h"
 #include "ProfileScreen.h"
 #include "PostDetailScreen.h"
+#include "CampusScreen.h"
+#include "SocietyScreen.h"
 #include "../../models/Account.h"
+#include "ChatScreen.h"
 
 MainShellScreen::MainShellScreen(ScreenManager* manager, UserManager* users, FileManager* files, Account* user)
     : screenManager(manager),
@@ -36,6 +40,7 @@ MainShellScreen::MainShellScreen(ScreenManager* manager, UserManager* users, Fil
 
     updateLayout();
     ownedPostManager.load("data");
+    initDefaultStudyGroups();
     initDefaultTabs();
 }
 
@@ -48,6 +53,10 @@ MainShellScreen::~MainShellScreen() {
         delete tabScreens[i];
         tabScreens[i] = nullptr;
     }
+    for (Group* g : ownedStudyGroups) {
+        delete g;
+    }
+    ownedStudyGroups.clear();
 }
 
 void MainShellScreen::flushPendingDeletes() {
@@ -55,6 +64,35 @@ void MainShellScreen::flushPendingDeletes() {
         delete s;
     }
     pendingDeletes.clear();
+}
+
+void MainShellScreen::initDefaultStudyGroups() {
+    if (!ownedStudyGroups.empty()) return;
+
+    int creatorId = (currentUser != nullptr) ? currentUser->getId() : 1;
+
+    Group* acm = new Group(
+        "FAST ACM Student Chapter",
+        "CS-SOC",
+        "Official computing society hosting coding competitions, workshops, and tech talks.",
+        creatorId
+    );
+    Group* softec = new Group(
+        "SOFTEC Society",
+        "SE-SOC",
+        "Annual software exhibition, project showcases, and industry networking.",
+        creatorId
+    );
+    Group* oopGroup = new Group(
+        "OOP & Raylib Builders",
+        "CS2001",
+        "Peer study group for C++ object-oriented design and GUI projects.",
+        creatorId
+    );
+
+    ownedStudyGroups.push_back(acm);
+    ownedStudyGroups.push_back(softec);
+    ownedStudyGroups.push_back(oopGroup);
 }
 
 void MainShellScreen::initDefaultTabs() {
@@ -84,6 +122,17 @@ void MainShellScreen::initDefaultTabs() {
     );
     setTabScreen(ShellTab::Explore, explore);
 
+    NewPostScreen* newPost = new NewPostScreen(
+        postManager,
+        currentUser,
+        "data",
+        [this]() {
+            setActiveTab(ShellTab::Home);
+            showToast("Post shared!", ToastType::Info);
+        }
+    );
+    setTabScreen(ShellTab::NewPost, newPost);
+
     ProfileScreen* ownProfile = new ProfileScreen(
         viewerId,
         userManager,
@@ -93,7 +142,11 @@ void MainShellScreen::initDefaultTabs() {
         [this]() { setActiveTab(ShellTab::Home); },
         [this](int uid, PeopleListMode mode) { openPeopleList(uid, mode); },
         [this](int pid) { openPostDetail(pid); },
-        [this]() { pushDetailScreen(new SettingsScreen(contentBounds, currentUsername)); }
+        [this]() {
+            if (currentUser != nullptr) {
+                editProfileModal.open(currentUser);
+            }
+        }
     );
     setTabScreen(ShellTab::Profile, ownProfile);
 }
@@ -203,7 +256,11 @@ void MainShellScreen::openProfile(int userId) {
         [this]() { popDetailScreen(); },
         [this](int uid, PeopleListMode mode) { openPeopleList(uid, mode); },
         [this](int pid) { openPostDetail(pid); },
-        [this]() { pushDetailScreen(new SettingsScreen(contentBounds, currentUsername)); }
+        [this]() {
+            if (currentUser != nullptr) {
+                editProfileModal.open(currentUser);
+            }
+        }
     ));
 }
 
@@ -218,6 +275,11 @@ void MainShellScreen::openPeopleList(int userId, PeopleListMode mode) {
         [this]() { popDetailScreen(); },
         [this](int selectedUserId) { openProfile(selectedUserId); }
     ));
+}
+
+void MainShellScreen::openSociety(Group* society) {
+    if (society == nullptr) return;
+    pushDetailScreen(new SocietyScreen(this, society, postManager, userManager, currentUser));
 }
 
 Rectangle MainShellScreen::getContentBounds() const {
@@ -248,6 +310,7 @@ void MainShellScreen::updateLayout() {
     float topBtnY = (topH - topBtnH) / 2.0f;
     campusBtnBounds = { frameX + frameW - 122.0f - 12.0f, topBtnY, 122.0f, topBtnH };
     chatBtnBounds = { campusBtnBounds.x - 64.0f - 8.0f, topBtnY, 64.0f, topBtnH };
+    settingsBtnBounds = { chatBtnBounds.x - 72.0f - 6.0f, topBtnY, 72.0f, topBtnH };
 
     float tabW = frameW / 5.0f;
     for (int i = 0; i < 5; i++) {
@@ -268,8 +331,18 @@ void MainShellScreen::update() {
         return;
     }
 
-    if (detailCount == 0 && IsKeyPressed(KEY_S)) {
-        pushDetailScreen(new SettingsScreen(contentBounds, currentUsername));
+    if (editProfileModal.isOpen()) {
+        editProfileModal.update();
+        if (editProfileModal.isSaved()) {
+            if (fileManager != nullptr && userManager != nullptr) {
+                fileManager->saveUsers(*userManager);
+            }
+            Screen* current = (detailCount > 0) ? detailStack[detailCount - 1] : tabScreens[static_cast<int>(activeTab)];
+            if (current != nullptr) {
+                current->onEnter();
+            }
+            showToast("Profile updated!", ToastType::Info);
+        }
         flushPendingDeletes();
         return;
     }
@@ -279,11 +352,15 @@ void MainShellScreen::update() {
     if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
         if (CheckCollisionPointRec(mouse, chatBtnBounds)) {
             Logger::log("Opened Chat");
-            toast.show("Chat screen coming soon", ToastType::Info);
+            pushDetailScreen(new ChatScreen(this, &ownedChatManager, userManager, socialGraph, currentUser));
         }
         else if (CheckCollisionPointRec(mouse, campusBtnBounds)) {
             Logger::log("Opened Campus Board");
-            toast.show("Campus Board coming soon", ToastType::Info);
+            pushDetailScreen(new CampusScreen(this, postManager, userManager, currentUser, &ownedStudyGroups));
+        }
+        else if (CheckCollisionPointRec(mouse, settingsBtnBounds)) {
+            Logger::log("Opened Settings");
+            pushDetailScreen(new SettingsScreen(contentBounds, currentUsername));
         }
 
         for (int i = 0; i < 5; i++) {
@@ -344,6 +421,12 @@ void MainShellScreen::drawTopBar() const {
     DrawRectangleRoundedLinesEx(campusBtnBounds, 0.25f, 8, 1.0f, Theme::border());
     Vector2 campusSize = MeasureTextEx(Theme::appFont, "Campus Board", 14.0f, 1.0f);
     DrawTextEx(Theme::appFont, "Campus Board", { campusBtnBounds.x + (campusBtnBounds.width - campusSize.x) / 2.0f, campusBtnBounds.y + (campusBtnBounds.height - campusSize.y) / 2.0f }, 14.0f, 1.0f, Theme::primaryText());
+
+    Color settingsBg = CheckCollisionPointRec(mouse, settingsBtnBounds) ? Theme::surfaceHover() : Theme::background();
+    DrawRectangleRounded(settingsBtnBounds, 0.25f, 8, settingsBg);
+    DrawRectangleRoundedLinesEx(settingsBtnBounds, 0.25f, 8, 1.0f, Theme::border());
+    Vector2 settingsSize = MeasureTextEx(Theme::appFont, "Settings", 14.0f, 1.0f);
+    DrawTextEx(Theme::appFont, "Settings", { settingsBtnBounds.x + (settingsBtnBounds.width - settingsSize.x) / 2.0f, settingsBtnBounds.y + (settingsBtnBounds.height - settingsSize.y) / 2.0f }, 14.0f, 1.0f, Theme::primaryText());
 }
 
 void MainShellScreen::drawBottomBar() const {
@@ -397,4 +480,5 @@ void MainShellScreen::draw() const {
 
     toast.draw();
     modal.draw();
+    editProfileModal.draw();
 }

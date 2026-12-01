@@ -1,4 +1,5 @@
 #include "Group.h"
+<<<<<<< HEAD
 #include "core/Exceptions.h"
 #include <cstdint>
 
@@ -39,6 +40,26 @@ Group::Group(int id, const std::string& name, const std::string& description, bo
     : id(id), name(name), description(description), isSociety(isSociety) {
     if (ownerUserId > 0) {
         members.push_back({ ownerUserId, GroupRole::Owner });
+=======
+#include "../core/BinaryIO.h"
+#include <stdexcept>
+
+int Group::nextId = 1;
+
+Group::Group() : id(0), creatorId(0) {}
+
+Group::Group(const std::string& name,
+    const std::string& courseCode,
+    const std::string& description,
+    int creatorId)
+    : id(nextId++), creatorId(creatorId) {
+    setName(name);
+    setCourseCode(courseCode);
+    setDescription(description);
+
+    if (creatorId > 0) {
+        memberIds.push_back(creatorId);
+>>>>>>> origin/main
     }
 }
 
@@ -50,10 +71,18 @@ const std::string& Group::getName() const {
     return name;
 }
 
+<<<<<<< HEAD
+=======
+const std::string& Group::getCourseCode() const {
+    return courseCode;
+}
+
+>>>>>>> origin/main
 const std::string& Group::getDescription() const {
     return description;
 }
 
+<<<<<<< HEAD
 bool Group::getIsSociety() const {
     return isSociety;
 }
@@ -92,12 +121,51 @@ void Group::removeMember(int userId) {
 bool Group::hasMember(int userId) const {
     for (size_t i = 0; i < members.size(); ++i) {
         if (members[i].userId == userId) {
+=======
+int Group::getCreatorId() const {
+    return creatorId;
+}
+
+const std::vector<int>& Group::getMemberIds() const {
+    return memberIds;
+}
+
+int Group::getMemberCount() const {
+    return static_cast<int>(memberIds.size());
+}
+
+void Group::setName(const std::string& newName) {
+    if (newName.empty() || newName.length() > 50) {
+        throw std::invalid_argument("Group name must be between 1 and 50 characters");
+    }
+    name = newName;
+}
+
+void Group::setCourseCode(const std::string& code) {
+    if (code.length() > 16) {
+        throw std::invalid_argument("Course code cannot exceed 16 characters");
+    }
+    courseCode = code;
+}
+
+void Group::setDescription(const std::string& desc) {
+    if (desc.length() > 200) {
+        throw std::invalid_argument("Description cannot exceed 200 characters");
+    }
+    description = desc;
+}
+
+bool Group::isMember(int userId) const {
+    for (int id : memberIds) {
+        if (id == userId) {
+>>>>>>> origin/main
             return true;
         }
     }
     return false;
 }
 
+<<<<<<< HEAD
 GroupRole Group::getMemberRole(int userId) const {
     for (size_t i = 0; i < members.size(); ++i) {
         if (members[i].userId == userId) {
@@ -127,10 +195,52 @@ void Group::write(std::ostream& out) const {
         uint8_t roleByte = static_cast<uint8_t>(members[i].role);
         out.write(reinterpret_cast<const char*>(&uid), sizeof(uid));
         out.write(reinterpret_cast<const char*>(&roleByte), sizeof(roleByte));
+=======
+bool Group::join(int userId) {
+    if (userId <= 0 || isMember(userId)) {
+        return false;
+    }
+    memberIds.push_back(userId);
+    return true;
+}
+
+bool Group::leave(int userId) {
+    for (size_t i = 0; i < memberIds.size(); ++i) {
+        if (memberIds[i] == userId) {
+            memberIds.erase(memberIds.begin() + static_cast<long long>(i));
+            return true;
+        }
+    }
+    return false;
+}
+
+int Group::getNextId() {
+    return nextId;
+}
+
+void Group::setNextId(int value) {
+    if (value < 1) {
+        throw std::invalid_argument("nextId must be at least 1");
+    }
+    nextId = value;
+}
+
+void Group::write(std::ostream& out) const {
+    BinaryIO::writeInt(out, id);
+    BinaryIO::writeString(out, name);
+    BinaryIO::writeString(out, courseCode);
+    BinaryIO::writeString(out, description);
+    BinaryIO::writeInt(out, creatorId);
+
+    BinaryIO::writeInt(out, static_cast<int>(memberIds.size()));
+    for (int memberId : memberIds) {
+        BinaryIO::writeInt(out, memberId);
+>>>>>>> origin/main
     }
 }
 
 void Group::read(std::istream& in) {
+<<<<<<< HEAD
     int32_t rawId = 0;
     in.read(reinterpret_cast<char*>(&rawId), sizeof(rawId));
     if (!in) {
@@ -165,5 +275,29 @@ void Group::read(std::istream& in) {
             throw FileCorruptException("Corrupt group member entry");
         }
         members.push_back({ static_cast<int>(uid), static_cast<GroupRole>(roleByte) });
+=======
+    int readId = BinaryIO::readInt(in);
+    std::string readName = BinaryIO::readString(in);
+    std::string readCode = BinaryIO::readString(in);
+    std::string readDesc = BinaryIO::readString(in);
+    int readCreatorId = BinaryIO::readInt(in);
+
+    int memberCount = BinaryIO::readInt(in);
+    std::vector<int> readMembers;
+    readMembers.reserve(memberCount);
+    for (int i = 0; i < memberCount; ++i) {
+        readMembers.push_back(BinaryIO::readInt(in));
+    }
+
+    id = readId;
+    name = readName;
+    courseCode = readCode;
+    description = readDesc;
+    creatorId = readCreatorId;
+    memberIds = std::move(readMembers);
+
+    if (id >= nextId) {
+        nextId = id + 1;
+>>>>>>> origin/main
     }
 }

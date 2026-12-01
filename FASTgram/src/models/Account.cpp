@@ -16,14 +16,17 @@ namespace
 	}
 }
 
-Account::Account() : id(0), isPrivate(false)
-{}
+Account::Account() : id(0), avatarPath(""), isPrivate(false)
+{
+}
 
-Account::Account(const std::string& username, const std::string& displayName, const std::string& rawPassword) : id(nextId++), isPrivate(false)
+Account::Account(const std::string& username, const std::string& displayName, const std::string& rawPassword)
+	: id(nextId++), avatarPath(""), isPrivate(false)
 {
 	setUsername(username);
 	setDisplayName(displayName);
 	setPassword(rawPassword);
+	avatarPath = "";
 }
 
 int Account::getId() const
@@ -118,6 +121,14 @@ void Account::setNextId(int value)
 	nextId = value;
 }
 
+const std::string& Account::getAvatarPath() const {
+	return avatarPath;
+}
+
+void Account::setAvatarPath(const std::string& path) {
+	avatarPath = path;
+}
+
 void Account::write(std::ostream& out) const
 {
 	BinaryIO::writeInt(out, id);
@@ -126,6 +137,7 @@ void Account::write(std::ostream& out) const
 	BinaryIO::writeString(out, passwordHash);
 	BinaryIO::writeString(out, bio);
 	BinaryIO::writeBool(out, isPrivate);
+	BinaryIO::writeString(out, avatarPath);
 }
 
 void Account::read(std::istream& in)
@@ -136,6 +148,11 @@ void Account::read(std::istream& in)
 	std::string readPasswordHash = BinaryIO::readString(in);
 	std::string readBio = BinaryIO::readString(in);
 	bool readIsPrivate = BinaryIO::readBool(in);
+	std::string readAvatarPath = "";
+	if (in.peek() != std::char_traits<char>::eof())
+	{
+		readAvatarPath = BinaryIO::readString(in);
+	}
 
 	id = readId;
 	username = readUsername;
@@ -143,6 +160,7 @@ void Account::read(std::istream& in)
 	passwordHash = readPasswordHash;
 	bio = readBio;
 	isPrivate = readIsPrivate;
+	avatarPath = readAvatarPath;
 
 	if (id >= nextId)
 	{

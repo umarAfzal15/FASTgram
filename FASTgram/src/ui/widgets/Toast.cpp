@@ -35,17 +35,27 @@ bool Toast::isVisible() const {
 void Toast::draw() const {
     if (!visible) return;
 
-    float fontSize = 18.0f;
+    float windowW = static_cast<float>(GetScreenWidth());
+    float windowH = static_cast<float>(GetScreenHeight());
+    float appWidth = (windowW < 480.0f) ? windowW : 480.0f;
+    float appX = (windowW - appWidth) * 0.5f;
+
+    float fontSize = 14.0f;
     float spacing = 1.0f;
     Vector2 textSize = MeasureTextEx(Theme::appFont, message.c_str(), fontSize, spacing);
 
-    float paddingX = 24.0f;
-    float paddingY = 12.0f;
+    float paddingX = 18.0f;
+    float paddingY = 10.0f;
+    float maxBoxWidth = appWidth - 32.0f;
 
     float boxWidth = textSize.x + (paddingX * 2.0f);
+    if (boxWidth > maxBoxWidth) {
+        boxWidth = maxBoxWidth;
+    }
+
     float boxHeight = textSize.y + (paddingY * 2.0f);
-    float boxX = (GetScreenWidth() - boxWidth) / 2.0f;
-    float boxY = GetScreenHeight() - boxHeight - 30.0f;
+    float boxX = appX + (appWidth - boxWidth) * 0.5f;
+    float boxY = windowH - boxHeight - 72.0f;
 
     Rectangle box = { boxX, boxY, boxWidth, boxHeight };
 
@@ -62,9 +72,15 @@ void Toast::draw() const {
     DrawRectangleRounded(box, 0.3f, 8, bgColor);
     DrawRectangleRoundedLinesEx(box, 0.3f, 8, 1.5f, Theme::border());
 
-    Vector2 textPos = { boxX + paddingX, boxY + paddingY };
-    DrawTextEx(Theme::appFont, message.c_str(), textPos, fontSize, spacing, textColor);
+    float textX = boxX + (boxWidth - textSize.x) * 0.5f;
+    if (textX < boxX + 10.0f) {
+        textX = boxX + 10.0f;
+    }
+    float textY = boxY + paddingY;
+
+    DrawTextEx(Theme::appFont, message.c_str(), { textX, textY }, fontSize, spacing, textColor);
 }
+
 void Toast::hide() {
     visible = false;
     timer = 0.0f;

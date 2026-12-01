@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 #include "raylib.h"
 #include "../src/core/Theme.h"
 #include "../src/core/Logger.h"
@@ -201,4 +202,11 @@ int main() {
     CloseWindow();
 
     return 0;
+=======
+#include "Application.h"
+
+int main() {
+    Application app("data");
+    return app.run();
+>>>>>>> origin/main
 }
