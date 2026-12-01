@@ -659,7 +659,7 @@ void FileManager::saveGroups(const std::vector<Group*>& groups) const
 		for (const Group* g : groups)
 		{
 			if (g == nullptr) continue;
-			uint8_t tag = g->getIsSociety() ? 1 : 0;
+			uint8_t tag = g->getCourseCode().empty() ? 0 : 1;
 			writeRecord(out, tag, *g);
 		}
 		});
