@@ -187,10 +187,6 @@
     <ClCompile Include="src\services\ContrastFilter.cpp" />
     <ClCompile Include="src\services\FileManager.cpp" />
     <ClCompile Include="src\services\FollowingOnlyFilter.cpp" />
-<<<<<<< HEAD
-=======
-    <ClCompile Include="src\services\GrayscaleFilter.cpp" />
->>>>>>> origin/main
     <ClCompile Include="src\services\ImageStore.cpp" />
     <ClCompile Include="src\services\MostLikedSorter.cpp" />
     <ClCompile Include="src\services\NewestFirstSorter.cpp" />
@@ -270,18 +266,12 @@
     <ClInclude Include="src\services\BlurFilter.h" />
     <ClInclude Include="src\services\BrightnessFilter.h" />
     <ClInclude Include="src\services\ChatManager.h" />
-<<<<<<< HEAD
-    <ClInclude Include="src\services\FeedSorter.h" />
-    <ClInclude Include="src\services\FileManager.h" />
-    <ClInclude Include="src\services\FollowingOnlyFilter.h" />
-=======
     <ClInclude Include="src\services\ContrastFilter.h" />
     <ClInclude Include="src\services\FeedSorter.h" />
     <ClInclude Include="src\services\FileManager.h" />
     <ClInclude Include="src\services\Filter.h" />
     <ClInclude Include="src\services\FollowingOnlyFilter.h" />
     <ClInclude Include="src\services\GrayscaleFilter.h" />
->>>>>>> origin/main
     <ClInclude Include="src\services\ImageStore.h" />
     <ClInclude Include="src\services\MostLikedSorter.h" />
     <ClInclude Include="src\services\NewestFirstSorter.h" />
