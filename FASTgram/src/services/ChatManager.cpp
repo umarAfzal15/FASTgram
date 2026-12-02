@@ -146,6 +146,20 @@ void ChatManager::addLoadedMessage(Message* msg) {
     }
 }
 
+void ChatManager::removeMessagesForUser(int userId) {
+    int writeIdx = 0;
+    for (int i = 0; i < (int)messages.size(); i++) {
+        if (messages[i] != nullptr &&
+            (messages[i]->getSenderId() == userId || messages[i]->getReceiverId() == userId)) {
+            delete messages[i];
+        }
+        else {
+            messages[writeIdx++] = messages[i];
+        }
+    }
+    messages.resize(writeIdx);
+}
+
 void ChatManager::clearAll() {
     for (int i = 0; i < (int)messages.size(); i++) {
         delete messages[i];

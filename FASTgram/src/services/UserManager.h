@@ -5,7 +5,12 @@
 #include "models/Post.h"
 #include "models/Comment.h"
 #include "models/SocialGraph.h"
+#include "models/Group.h"
 #include "core/RollNumber.h"
+
+class PostManager;
+class ChatManager;
+class NotificationManager;
 
 class UserManager
 {
@@ -36,7 +41,14 @@ public:
 
 	const std::vector<Account*>& getAllAccounts() const;
 
-	// Day 4: Cascade account deletion
+
 	bool deleteAccount(int userId);
 	bool deleteAccount(int userId, std::vector<Post*>& posts, std::vector<Comment*>& comments, SocialGraph& graph);
+	bool deleteAccount(int userId,
+		PostManager& postManager,
+		std::vector<Comment*>& comments,
+		SocialGraph& graph,
+		std::vector<Group*>& groups,
+		ChatManager& chats,
+		NotificationManager& notifications);
 };

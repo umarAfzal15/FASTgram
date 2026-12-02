@@ -1,4 +1,7 @@
 #include "UserManager.h"
+#include "PostManager.h"
+#include "ChatManager.h"
+#include "NotificationManager.h"
 #include "models/Student.h"
 #include "models/Faculty.h"
 #include "models/Society.h"
@@ -179,6 +182,56 @@ bool UserManager::deleteAccount(int userId, std::vector<Post*>& posts, std::vect
 			posts.erase(posts.begin() + i);
 		}
 	}
+
+	return deleteAccount(userId);
+}
+
+bool UserManager::deleteAccount(int userId,
+	PostManager& postManager,
+	std::vector<Comment*>& comments,
+	SocialGraph& graph,
+	std::vector<Group*>& groups,
+	ChatManager& chats,
+	NotificationManager& notifications)
+{
+	if (findById(userId) == nullptr)
+	{
+		return false;
+	}
+
+	graph.removeUser(userId);
+
+	postManager.removeLikesByUser(userId);
+
+	postManager.removePostsByAuthor(userId);
+
+	for (int i = static_cast<int>(comments.size()) - 1; i >= 0; i--)
+	{
+		if (comments[i] != nullptr)
+		{
+			if (comments[i]->getAuthorId() == userId)
+			{
+				delete comments[i];
+				comments.erase(comments.begin() + i);
+			}
+			else if (comments[i]->isLikedBy(userId))
+			{
+				comments[i]->toggleLike(userId);
+			}
+		}
+	}
+
+	for (Group* g : groups)
+	{
+		if (g != nullptr)
+		{
+			g->removeMember(userId);
+		}
+	}
+
+	chats.removeMessagesForUser(userId);
+
+	notifications.removeForUser(userId);
 
 	return deleteAccount(userId);
 }

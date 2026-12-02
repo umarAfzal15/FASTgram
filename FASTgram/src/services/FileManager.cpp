@@ -1,5 +1,6 @@
 #include "FileManager.h"
 #include "core/Exceptions.h"
+#include "core/Logger.h"
 #include "models/Student.h"
 #include "models/Faculty.h"
 #include "models/Society.h"
@@ -10,6 +11,9 @@
 #include "models/LikeNotification.h"
 #include "models/CommentNotification.h"
 #include "models/FollowNotification.h"
+#include "models/TextFileManager.h"
+#include <chrono>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -159,6 +163,435 @@ namespace
 
 FileManager::FileManager(const std::string& dataFolder) : dataFolder(dataFolder)
 {
+}
+
+FileManager::FileManager(const std::string& dataFolder,
+	UserManager& users,
+	SocialGraph& graph,
+	PostManager& posts,
+	std::vector<Comment*>& comments,
+	std::vector<Group*>& groups,
+	ChatManager& chats,
+	NotificationManager& notifications)
+	: dataFolder(dataFolder),
+	usersPtr(&users),
+	graphPtr(&graph),
+	postsPtr(&posts),
+	commentsPtr(&comments),
+	groupsPtr(&groups),
+	chatsPtr(&chats),
+	notificationsPtr(&notifications)
+{
+}
+
+void FileManager::cleanupTempFiles() const
+{
+	std::error_code ec;
+	const fs::path dir(dataFolder);
+	if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec))
+	{
+		return;
+	}
+
+	for (const auto& entry : fs::directory_iterator(dir, ec))
+	{
+		if (entry.is_regular_file(ec) && entry.path().extension() == ".tmp")
+		{
+			fs::remove(entry.path(), ec);
+			Logger::log("Cleaned up leftover temp file: " + entry.path().filename().string());
+		}
+	}
+}
+
+void FileManager::quarantineCorruptFile(const std::string& filename) const
+{
+	std::error_code ec;
+	const fs::path src = fs::path(dataFolder) / filename;
+	if (!fs::exists(src, ec))
+	{
+		return;
+	}
+
+	fs::path backup = fs::path(dataFolder) / (filename + ".corrupt");
+	if (fs::exists(backup, ec))
+	{
+		auto stamp = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+		backup = fs::path(dataFolder) / (filename + "." + std::to_string(stamp) + ".corrupt");
+	}
+
+	fs::copy_file(src, backup, fs::copy_options::overwrite_existing, ec);
+	fs::remove(src, ec);
+}
+
+bool FileManager::checkBinaryFile(const std::string& filename, FileFormat format, std::string& outError) const
+{
+	const fs::path filePath = fs::path(dataFolder) / filename;
+	std::ifstream in(filePath, std::ios::binary);
+	if (!in)
+	{
+		outError = "could not open file";
+		return false;
+	}
+
+	try
+	{
+		verifyHeader(in);
+
+		if (format == FileFormat::FramedRecords)
+		{
+			uint32_t count = 0;
+			in.read(reinterpret_cast<char*>(&count), sizeof(count));
+			if (!in || count > MAX_RECORD_SIZE)
+			{
+				outError = "invalid record count in header";
+				return false;
+			}
+
+			for (uint32_t i = 0; i < count; ++i)
+			{
+				uint8_t tag = 0;
+				uint32_t size = 0;
+				in.read(reinterpret_cast<char*>(&tag), sizeof(tag));
+				in.read(reinterpret_cast<char*>(&size), sizeof(size));
+				if (!in || size > MAX_RECORD_SIZE)
+				{
+					outError = "corrupt record header at index " + std::to_string(i);
+					return false;
+				}
+
+				if (size > 0)
+				{
+					in.seekg(static_cast<std::streamoff>(size), std::ios::cur);
+					if (!in || (in.peek() == std::ifstream::traits_type::eof() && i + 1 < count))
+					{
+						outError = "truncated record payload at index " + std::to_string(i);
+						return false;
+					}
+				}
+			}
+		}
+		else if (format == FileFormat::CommentsRaw)
+		{
+			uint32_t count = 0;
+			in.read(reinterpret_cast<char*>(&count), sizeof(count));
+			if (!in || count > MAX_RECORD_SIZE)
+			{
+				outError = "invalid comment count";
+				return false;
+			}
+
+			for (uint32_t i = 0; i < count; ++i)
+			{
+				int ids[2] = {};
+				in.read(reinterpret_cast<char*>(ids), sizeof(ids));
+				if (!in)
+				{
+					outError = "truncated comment IDs";
+					return false;
+				}
+				(void)readString(in);
+				(void)readString(in);
+			}
+		}
+		else if (format == FileFormat::FollowsRaw)
+		{
+			for (int section = 0; section < 4; ++section)
+			{
+				uint32_t edgeCount = 0;
+				in.read(reinterpret_cast<char*>(&edgeCount), sizeof(edgeCount));
+				if (!in || edgeCount > MAX_RECORD_SIZE)
+				{
+					outError = "invalid edge count in follows.dat";
+					return false;
+				}
+				if (edgeCount > 0)
+				{
+					std::streamoff bytes = static_cast<std::streamoff>(edgeCount) * static_cast<std::streamoff>(sizeof(int) * 2);
+					in.seekg(bytes, std::ios::cur);
+					if (!in)
+					{
+						outError = "truncated edge list in follows.dat";
+						return false;
+					}
+				}
+			}
+		}
+
+		if (in.peek() != std::ifstream::traits_type::eof())
+		{
+			outError = "unexpected trailing bytes after declared records";
+			return false;
+		}
+
+		return true;
+	}
+	catch (const std::exception& ex)
+	{
+		outError = ex.what();
+		return false;
+	}
+}
+
+StartupReport FileManager::verifyAndLoadAll()
+{
+	StartupReport report;
+	cleanupTempFiles();
+
+	const fs::path dir(dataFolder);
+	std::error_code ec;
+
+	auto processStep = [&](const std::string& filename, FileFormat fmt, const std::function<void()>& loader) -> bool {
+		const fs::path fullPath = dir / filename;
+		if (!fs::exists(fullPath, ec))
+		{
+			return true; // Missing on first run is expected; SampleDataSeeder populates sample data
+		}
+
+		std::string reason;
+		if (!checkBinaryFile(filename, fmt, reason))
+		{
+			quarantineCorruptFile(filename);
+			std::string msg = filename + " was damaged (" + reason + "); a copy was saved as " + filename + ".corrupt and skipped";
+			report.allOk = false;
+			report.problems.push_back(msg);
+			Logger::log("[FileIntegrity] " + msg);
+			return false;
+		}
+
+		try
+		{
+			loader();
+			return true;
+		}
+		catch (const std::exception& ex)
+		{
+			quarantineCorruptFile(filename);
+			std::string msg = filename + " failed to load (" + std::string(ex.what()) + "); backed up as " + filename + ".corrupt";
+			report.allOk = false;
+			report.problems.push_back(msg);
+			Logger::log("[FileIntegrity] " + msg);
+			return false;
+		}
+		};
+
+	// Rule: If users.dat is corrupt, dependent IDs across all other files would dangle,
+	// so we skip loading dependent files and let SampleDataSeeder start fresh with sample accounts.
+	bool usersLoaded = true;
+	if (usersPtr != nullptr)
+	{
+		usersLoaded = processStep("users.dat", FileFormat::FramedRecords, [this]() {
+			loadUsers(*usersPtr);
+			});
+	}
+
+	if (!usersLoaded)
+	{
+		std::string cascadeMsg = "Starting fresh with sample data because users.dat was damaged";
+		report.problems.push_back(cascadeMsg);
+		Logger::log("[FileIntegrity] " + cascadeMsg);
+		return report;
+	}
+
+	if (graphPtr != nullptr)
+	{
+		processStep("follows.dat", FileFormat::FollowsRaw, [this]() {
+			loadSocialGraph(*graphPtr);
+			});
+	}
+
+	if (postsPtr != nullptr)
+	{
+		processStep("posts.dat", FileFormat::FramedRecords, [this]() {
+			postsPtr->load(dataFolder);
+			});
+	}
+
+	if (commentsPtr != nullptr)
+	{
+		processStep("comments.dat", FileFormat::CommentsRaw, [this]() {
+			loadComments(*commentsPtr);
+			});
+	}
+
+	if (groupsPtr != nullptr)
+	{
+		processStep("groups.dat", FileFormat::FramedRecords, [this]() {
+			loadGroups(*groupsPtr);
+			});
+	}
+
+	if (chatsPtr != nullptr)
+	{
+		processStep("messages.dat", FileFormat::FramedRecords, [this]() {
+			loadMessages(*chatsPtr);
+			});
+	}
+
+	if (notificationsPtr != nullptr)
+	{
+		processStep("notifications.dat", FileFormat::FramedRecords, [this]() {
+			loadNotifications(*notificationsPtr);
+			});
+	}
+
+	return report;
+}
+
+bool FileManager::saveAll() const
+{
+	bool allSucceeded = true;
+
+	auto trySave = [&](const std::string& label, const std::function<void()>& fn) {
+		try
+		{
+			fn();
+		}
+		catch (const std::exception& ex)
+		{
+			allSucceeded = false;
+			Logger::log("[SaveAll] Failed to save " + label + ": " + std::string(ex.what()));
+		}
+		};
+
+	if (usersPtr != nullptr)
+	{
+		trySave("users.dat", [this]() { saveUsers(*usersPtr); });
+	}
+	if (graphPtr != nullptr)
+	{
+		trySave("follows.dat", [this]() { saveSocialGraph(*graphPtr); });
+	}
+	if (postsPtr != nullptr)
+	{
+		trySave("posts.dat & tags.txt", [this]() { postsPtr->save(dataFolder); });
+	}
+	if (commentsPtr != nullptr)
+	{
+		trySave("comments.dat", [this]() { saveComments(*commentsPtr); });
+	}
+	if (groupsPtr != nullptr)
+	{
+		trySave("groups.dat", [this]() { saveGroups(*groupsPtr); });
+	}
+	if (chatsPtr != nullptr)
+	{
+		trySave("messages.dat", [this]() { saveMessages(*chatsPtr); });
+	}
+	if (notificationsPtr != nullptr)
+	{
+		trySave("notifications.dat", [this]() { saveNotifications(*notificationsPtr); });
+	}
+
+	return allSucceeded;
+}
+
+std::vector<std::string> FileManager::auditDanglingIds(int botUserId) const
+{
+	std::vector<std::string> issues;
+	if (usersPtr == nullptr)
+	{
+		return issues;
+	}
+
+	auto userExists = [this, botUserId](int uid) -> bool {
+		return uid == botUserId || usersPtr->findById(uid) != nullptr;
+		};
+
+	if (graphPtr != nullptr)
+	{
+		for (const auto& edge : graphPtr->getFollowEdges())
+		{
+			if (!userExists(edge.first) || !userExists(edge.second))
+			{
+				issues.push_back("Dangling follow edge: " + std::to_string(edge.first) + " -> " + std::to_string(edge.second));
+			}
+		}
+		for (const auto& edge : graphPtr->getPendingRequestEdges())
+		{
+			if (!userExists(edge.first) || !userExists(edge.second))
+			{
+				issues.push_back("Dangling follow request: " + std::to_string(edge.first) + " -> " + std::to_string(edge.second));
+			}
+		}
+		for (const auto& edge : graphPtr->getBlockedEdges())
+		{
+			if (!userExists(edge.first) || !userExists(edge.second))
+			{
+				issues.push_back("Dangling block edge: " + std::to_string(edge.first) + " -> " + std::to_string(edge.second));
+			}
+		}
+		for (const auto& edge : graphPtr->getMutedEdges())
+		{
+			if (!userExists(edge.first) || !userExists(edge.second))
+			{
+				issues.push_back("Dangling mute edge: " + std::to_string(edge.first) + " -> " + std::to_string(edge.second));
+			}
+		}
+	}
+
+	if (postsPtr != nullptr)
+	{
+		for (const Post* p : postsPtr->getAllPosts())
+		{
+			if (p != nullptr && !userExists(p->getAuthorId()))
+			{
+				issues.push_back("Dangling post author on postId=" + std::to_string(p->getId()));
+			}
+		}
+	}
+
+	if (commentsPtr != nullptr)
+	{
+		for (const Comment* c : *commentsPtr)
+		{
+			if (c != nullptr && !userExists(c->getAuthorId()))
+			{
+				issues.push_back("Dangling comment author on commentId=" + std::to_string(c->getCommentId()));
+			}
+		}
+	}
+
+	if (groupsPtr != nullptr)
+	{
+		for (const Group* g : *groupsPtr)
+		{
+			if (g == nullptr) continue;
+			for (const GroupMember& m : g->getMembers())
+			{
+				if (!userExists(m.userId))
+				{
+					issues.push_back("Dangling group member userId=" + std::to_string(m.userId) + " in groupId=" + std::to_string(g->getId()));
+				}
+			}
+		}
+	}
+
+	if (chatsPtr != nullptr)
+	{
+		for (const Message* msg : chatsPtr->getAllMessages())
+		{
+			if (msg == nullptr) continue;
+			if (!userExists(msg->getSenderId()) || !userExists(msg->getReceiverId()))
+			{
+				issues.push_back("Dangling chat participant on messageId=" + std::to_string(msg->getId()));
+			}
+		}
+	}
+
+	if (notificationsPtr != nullptr)
+	{
+		for (int i = 0; i < notificationsPtr->getTotalCount(); ++i)
+		{
+			const Notification* n = notificationsPtr->getAt(i);
+			if (n == nullptr) continue;
+			if (!userExists(n->getTargetUserId()) || !userExists(n->getActorUserId()))
+			{
+				issues.push_back("Dangling notification user on notifId=" + std::to_string(n->getId()));
+			}
+		}
+	}
+
+	return issues;
 }
 
 Account* FileManager::createAccount(uint8_t tag) const
