@@ -46,7 +46,7 @@ namespace {
         if (y + boxH > sh - 6.0f) y = sh - boxH - 6.0f;
 
         Rectangle r = { x, y, boxW, boxH };
-        DrawRectangleRounded(r, 0.3f, 6, { 15, 15, 19, 240 });
+        DrawRectangleRounded(r, 0.3f, 6, Theme::surface());
         DrawRectangleRoundedLinesEx(r, 0.3f, 6, 1.0f, Theme::accent());
         DrawTextEx(Theme::appFont, tip, { x + padX, y + padY }, fontSize, 1.0f, WHITE);
     }
@@ -240,12 +240,12 @@ void HomeScreen::drawSortBar(Rectangle bounds) const {
     const char* labels[3] = { "Newest", "Most Liked", "Following" };
     const int tabCount = 3;
 
-    DrawRectangleRec(bounds, { 24, 24, 28, 255 });
+    DrawRectangleRec(bounds, Theme::surface());
     DrawLine(static_cast<int>(bounds.x),
         static_cast<int>(bounds.y + bounds.height),
         static_cast<int>(bounds.x + bounds.width),
         static_cast<int>(bounds.y + bounds.height),
-        { 45, 45, 52, 255 });
+        Theme::border());
 
     float paddingX = 12.0f;
     float gap = 8.0f;
@@ -258,8 +258,8 @@ void HomeScreen::drawSortBar(Rectangle bounds) const {
     for (int i = 0; i < tabCount; i++) {
         Rectangle tabRect = { bounds.x + paddingX + i * (tabWidth + gap), tabY, tabWidth, tabHeight };
         bool isSelected = (activeSortIndex == i);
-        Color pillColor = isSelected ? Color{ 70, 130, 255, 255 } : Color{ 38, 38, 44, 255 };
-        Color textColor = isSelected ? WHITE : Color{ 175, 175, 185, 255 };
+        Color pillColor = isSelected ? Theme::accent() : Theme::background();
+        Color textColor = isSelected ? WHITE : Theme::secondaryText();
 
         DrawRectangleRounded(tabRect, 0.35f, 8, pillColor);
 
@@ -273,8 +273,8 @@ void HomeScreen::drawSortBar(Rectangle bounds) const {
 void HomeScreen::drawPostCard(const Post* post, Rectangle cardRect) const {
     if (post == nullptr) return;
 
-    DrawRectangleRounded(cardRect, 0.04f, 8, { 28, 28, 34, 255 });
-    DrawRectangleRoundedLinesEx(cardRect, 0.04f, 8, 1.0f, { 50, 50, 58, 255 });
+    DrawRectangleRounded(cardRect, 0.04f, 8, Theme::surface());
+    DrawRectangleRoundedLinesEx(cardRect, 0.04f, 8, 1.0f, Theme::border());
 
     float pad = 12.0f;
     float headerHeight = 40.0f;
@@ -301,7 +301,7 @@ void HomeScreen::drawPostCard(const Post* post, Rectangle cardRect) const {
 
     float nameX = cardRect.x + pad + avatarRadius * 2.0f + 10.0f;
     float nameY = cardRect.y + pad + 6.0f;
-    DrawTextEx(Theme::appFont, authorName.c_str(), { nameX, nameY }, 16.0f, 1.0f, WHITE);
+    DrawTextEx(Theme::appFont, authorName.c_str(), { nameX, nameY }, 16.0f, 1.0f, Theme::primaryText());
 
     if (!badgeLabel.empty()) {
         float badgeX = nameX + MeasureTextEx(Theme::appFont, authorName.c_str(), 16.0f, 1.0f).x + 8.0f;
@@ -316,7 +316,7 @@ void HomeScreen::drawPostCard(const Post* post, Rectangle cardRect) const {
 
     float bodyY = cardRect.y + pad + headerHeight;
     DrawTextEx(Theme::appFont, post->getCaption().c_str(),
-        { cardRect.x + pad, bodyY }, 15.0f, 1.0f, { 225, 225, 232, 255 });
+        { cardRect.x + pad, bodyY }, 15.0f, 1.0f, Theme::primaryText());
 
     if (post->getPostType() == PostType::Photo) {
         const PhotoPost* photoPost = static_cast<const PhotoPost*>(post);
@@ -324,7 +324,7 @@ void HomeScreen::drawPostCard(const Post* post, Rectangle cardRect) const {
         float mediaH = 190.0f;
         float mediaW = cardRect.width - (pad * 2.0f);
         Rectangle mediaRect = { cardRect.x + pad, mediaY, mediaW, mediaH };
-        DrawRectangleRounded(mediaRect, 0.06f, 6, { 18, 18, 22, 255 });
+        DrawRectangleRounded(mediaRect, 0.06f, 6, Theme::background());
 
         const std::string& imgPath = photoPost->getImagePath();
         bool drewTexture = false;
@@ -352,17 +352,17 @@ void HomeScreen::drawPostCard(const Post* post, Rectangle cardRect) const {
             float fw = MeasureTextEx(Theme::appFont, fallback, 13.0f, 1.0f).x;
             DrawTextEx(Theme::appFont, fallback,
                 { mediaRect.x + (mediaRect.width - fw) * 0.5f, mediaRect.y + (mediaRect.height - 13.0f) * 0.5f },
-                13.0f, 1.0f, { 150, 150, 165, 255 });
+                13.0f, 1.0f, Theme::secondaryText());
         }
     }
 
     float footerY = cardRect.y + cardRect.height - footerHeight;
     DrawLine(static_cast<int>(cardRect.x + pad), static_cast<int>(footerY),
-        static_cast<int>(cardRect.x + cardRect.width - pad), static_cast<int>(footerY), { 45, 45, 52, 255 });
+        static_cast<int>(cardRect.x + cardRect.width - pad), static_cast<int>(footerY), Theme::border());
 
     Rectangle likeBtnRect = { cardRect.x + 12.0f, footerY + 4.0f, 72.0f, 28.0f };
     bool liked = (currentUser != nullptr) && post->isLikedBy(currentUser->getId());
-    Color likeBg = liked ? Color{ 220, 65, 85, 255 } : Color{ 42, 42, 50, 255 };
+    Color likeBg = liked ? Theme::danger() : Theme::background();
     DrawRectangleRounded(likeBtnRect, 0.35f, 6, likeBg);
 
     std::string likeLabel = (liked ? "Liked " : "Like ") + std::to_string(post->getLikeCount());
@@ -499,7 +499,7 @@ void HomeScreen::draw() const {
     Rectangle sortBarBounds = { colX, raw.y, colW, sortBarHeight };
     Rectangle scrollBounds = { colX, raw.y + sortBarHeight, colW, std::max(80.0f, raw.height - sortBarHeight) };
 
-    DrawRectangleRec(colBounds, { 18, 18, 22, 255 });
+    DrawRectangleRec(colBounds, Theme::background());
 
     feedScroll.beginClip();
 
@@ -509,7 +509,7 @@ void HomeScreen::draw() const {
         float textW = MeasureTextEx(Theme::appFont, emptyMsg, (float)fontSize, 1.0f).x;
         float textX = scrollBounds.x + (scrollBounds.width - textW) * 0.5f;
         float textY = scrollBounds.y + scrollBounds.height * 0.4f;
-        DrawTextEx(Theme::appFont, emptyMsg, { textX, textY }, (float)fontSize, 1.0f, { 140, 140, 150, 255 });
+        DrawTextEx(Theme::appFont, emptyMsg, { textX, textY }, (float)fontSize, 1.0f, Theme::secondaryText());
     }
     else {
         float padX = 16.0f;

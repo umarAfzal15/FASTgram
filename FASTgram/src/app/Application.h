@@ -10,7 +10,6 @@
 #include "../core/Theme.h"
 #include "../services/FileManager.h"
 #include "../services/UserManager.h"
-#include "../models/SocialGraph.h"
 #include "../models/Comment.h"
 
 class Application {
@@ -32,7 +31,6 @@ private:
     FileManager fileManager;
     Session session;
     ScreenManager screenManager;
-    SocialGraph socialGraph;
     std::vector<Comment*> comments;
 
     void initWindow();

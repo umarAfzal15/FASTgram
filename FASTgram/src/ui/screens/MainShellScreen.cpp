@@ -39,6 +39,10 @@ MainShellScreen::MainShellScreen(ScreenManager* manager, UserManager* users, Fil
     }
 
     updateLayout();
+    if (fileManager != nullptr) {
+        fileManager->loadSocialGraph(ownedSocialGraph);
+        fileManager->loadMessages(ownedChatManager);
+    }
     ownedPostManager.load("data");
     initDefaultStudyGroups();
     initDefaultTabs();
@@ -47,6 +51,10 @@ MainShellScreen::MainShellScreen(ScreenManager* manager, UserManager* users, Fil
 MainShellScreen::~MainShellScreen() {
     ownedPostManager.purgeExpired();
     ownedPostManager.save("data");
+    if (fileManager != nullptr) {
+        fileManager->saveSocialGraph(ownedSocialGraph);
+        fileManager->saveMessages(ownedChatManager);
+    }
     clearDetailStack();
     flushPendingDeletes();
     for (int i = 0; i < 5; i++) {

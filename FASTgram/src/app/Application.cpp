@@ -44,7 +44,6 @@ void Application::initWindow() {
 void Application::loadStartupData() {
     fileManager.loadUsers(userManager);
     fileManager.loadComments(comments);
-    fileManager.loadSocialGraph(socialGraph);
     Logger::log("Application started");
 
     screenManager.setScreen(
@@ -55,7 +54,6 @@ void Application::loadStartupData() {
 void Application::saveShutdownData() {
     fileManager.saveUsers(userManager);
     fileManager.saveComments(comments);
-    fileManager.saveSocialGraph(socialGraph);
     Theme::saveConfig(GetScreenWidth(), GetScreenHeight());
     ImageStore::clearAll();
     Logger::log("Shutting down FASTgram");
