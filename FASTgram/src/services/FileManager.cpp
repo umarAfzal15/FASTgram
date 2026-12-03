@@ -11,7 +11,7 @@
 #include "models/LikeNotification.h"
 #include "models/CommentNotification.h"
 #include "models/FollowNotification.h"
-#include "models/TextFileManager.h"
+#include "services/TextFileManager.h"
 #include <chrono>
 #include <ctime>
 #include <filesystem>
@@ -556,11 +556,11 @@ std::vector<std::string> FileManager::auditDanglingIds(int botUserId) const
 		for (const Group* g : *groupsPtr)
 		{
 			if (g == nullptr) continue;
-			for (const GroupMember& m : g->getMembers())
+			for (int memberId : g->getMemberIds())
 			{
-				if (!userExists(m.userId))
+				if (!userExists(memberId))
 				{
-					issues.push_back("Dangling group member userId=" + std::to_string(m.userId) + " in groupId=" + std::to_string(g->getId()));
+					issues.push_back("Dangling group member userId=" + std::to_string(memberId) + " in groupId=" + std::to_string(g->getId()));
 				}
 			}
 		}

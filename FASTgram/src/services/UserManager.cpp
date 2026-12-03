@@ -225,7 +225,7 @@ bool UserManager::deleteAccount(int userId,
 	{
 		if (g != nullptr)
 		{
-			g->removeMember(userId);
+			g->leave(userId);
 		}
 	}
 
