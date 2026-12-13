@@ -1,7 +1,6 @@
 #include "Application.h"
 #include "../core/Logger.h"
 #include "../services/ImageStore.h"
-#include <algorithm>
 
 Application::Application(const std::string& dataDirectory)
     : dataDir(dataDirectory),

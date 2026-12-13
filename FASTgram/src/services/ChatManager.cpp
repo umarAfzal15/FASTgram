@@ -9,11 +9,62 @@ ChatManager::~ChatManager() {
     messages.clear();
 }
 
+bool ChatManager::connectSocket(const std::string& host, uint16_t port) {
+    return wsBridge.connectToServer(host, port);
+}
+
+void ChatManager::disconnectSocket() {
+    wsBridge.disconnect();
+}
+
+bool ChatManager::isSocketConnected() const {
+    return wsBridge.isConnected();
+}
+
+bool ChatManager::sendSocketMessage(int senderId, int receiverId, const std::string& timestamp, const std::string& text) {
+    if (!wsBridge.isConnected()) {
+        return false;
+    }
+    return wsBridge.sendChatMessage(
+        std::to_string(senderId),
+        std::to_string(receiverId),
+        timestamp + "|" + text
+    );
+}
+
+bool ChatManager::pollSocketMessage(int& outSenderId, int& outReceiverId, std::string& outTimestamp, std::string& outText) {
+    std::string rawSender;
+    std::string rawBody;
+    if (!wsBridge.pollIncomingMessage(rawSender, rawBody)) {
+        return false;
+    }
+
+    size_t p1 = rawBody.find('|');
+    if (p1 == std::string::npos) {
+        return false;
+    }
+    size_t p2 = rawBody.find('|', p1 + 1);
+    if (p2 == std::string::npos) {
+        return false;
+    }
+
+    outSenderId = std::stoi(rawSender);
+    outReceiverId = std::stoi(rawBody.substr(0, p1));
+    outTimestamp = rawBody.substr(p1 + 1, p2 - (p1 + 1));
+    outText = rawBody.substr(p2 + 1);
+    return true;
+}
+
+void ChatManager::receiveRemoteTextMessage(int senderId, int receiverId, const std::string& timestamp, const std::string& text) {
+    Message* msg = new TextMessage(nextMessageId++, senderId, receiverId, timestamp, text);
+    msg->markDelivered();
+    messages.push_back(msg);
+}
+
 void ChatManager::sendTextMessage(int senderId, int receiverId, const std::string& timestamp, const std::string& text) {
     Message* msg = new TextMessage(nextMessageId++, senderId, receiverId, timestamp, text);
     messages.push_back(msg);
 
-    // Feature M6: Practice-partner bot auto-reply
     if (receiverId == botUserId && senderId != botUserId) {
         triggerBotReply(senderId, text, timestamp);
     }

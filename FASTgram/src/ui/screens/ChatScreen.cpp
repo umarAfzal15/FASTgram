@@ -210,7 +210,6 @@ void ChatScreen::sendCurrentInput() {
         return;
     }
 
-    // Trim whitespace
     size_t start = inputBuffer.find_first_not_of(" \t\r\n");
     if (start == std::string::npos) {
         inputBuffer.clear();
@@ -218,13 +217,18 @@ void ChatScreen::sendCurrentInput() {
     }
     size_t end = inputBuffer.find_last_not_of(" \t\r\n");
     std::string trimmed = inputBuffer.substr(start, end - start + 1);
+    std::string ts = getCurrentTimestamp();
 
-    chatManager->sendTextMessage(currentUser->getId(), activePartnerId, getCurrentTimestamp(), trimmed);
+    chatManager->sendTextMessage(currentUser->getId(), activePartnerId, ts, trimmed);
+    chatManager->sendSocketMessage(currentUser->getId(), activePartnerId, ts, trimmed);
     inputBuffer.clear();
     rebuildContentHeight();
 }
 
 void ChatScreen::onEnter() {
+    if (chatManager != nullptr && !chatManager->isSocketConnected()) {
+        chatManager->connectSocket("127.0.0.1", 8080);
+    }
     updateLayout();
     updateTabStyles();
     rebuildContentHeight();
@@ -385,6 +389,28 @@ void ChatScreen::update() {
     }
 
     scrollView.update();
+
+    if (chatManager != nullptr && currentUser != nullptr) {
+        int inSender = 0;
+        int inReceiver = 0;
+        std::string inTs;
+        std::string inText;
+        bool addedAny = false;
+
+        while (chatManager->pollSocketMessage(inSender, inReceiver, inTs, inText)) {
+            if (inReceiver == currentUser->getId() && inSender != currentUser->getId()) {
+                chatManager->receiveRemoteTextMessage(inSender, inReceiver, inTs, inText);
+                if (mode == ChatViewMode::Conversation && activePartnerId == inSender) {
+                    chatManager->markConversationSeen(currentUser->getId(), activePartnerId);
+                }
+                addedAny = true;
+            }
+        }
+
+        if (addedAny) {
+            rebuildContentHeight();
+        }
+    }
 
     if (mode == ChatViewMode::Conversation) {
         handleConversationInput();

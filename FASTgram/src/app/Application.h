@@ -42,7 +42,7 @@ private:
     void drawShortcutOverlay() const;
 
 public:
-    explicit Application(const std::string& dataDirectory = "data");
+    Application(const std::string& dataDirectory = "data");
     ~Application();
 
     Application(const Application&) = delete;

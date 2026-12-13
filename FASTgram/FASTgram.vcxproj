@@ -187,6 +187,7 @@
     <ClCompile Include="src\services\ContrastFilter.cpp" />
     <ClCompile Include="src\services\FileManager.cpp" />
     <ClCompile Include="src\services\FollowingOnlyFilter.cpp" />
+    <ClCompile Include="src\services\GrayscaleFilter.cpp" />
     <ClCompile Include="src\services\ImageStore.cpp" />
     <ClCompile Include="src\services\MostLikedSorter.cpp" />
     <ClCompile Include="src\services\NewestFirstSorter.cpp" />
@@ -195,6 +196,7 @@
     <ClCompile Include="src\services\SearchEngine.cpp" />
     <ClCompile Include="src\services\TextFileManager.cpp" />
     <ClCompile Include="src\services\UserManager.cpp" />
+    <ClCompile Include="src\services\WsChatBridge.cpp" />
     <ClCompile Include="src\ui\screens\CampusScreen.cpp" />
     <ClCompile Include="src\ui\screens\ChatScreen.cpp" />
     <ClCompile Include="src\ui\screens\ExploreScreen.cpp" />
@@ -280,6 +282,7 @@
     <ClInclude Include="src\services\SearchEngine.h" />
     <ClInclude Include="src\services\TextFileManager.h" />
     <ClInclude Include="src\services\UserManager.h" />
+    <ClInclude Include="src\services\WsChatBridge.h" />
     <ClInclude Include="src\ui\screens\CampusScreen.h" />
     <ClInclude Include="src\ui\screens\ChatScreen.h" />
     <ClInclude Include="src\ui\screens\ExploreScreen.h" />
