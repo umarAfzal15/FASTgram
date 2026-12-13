@@ -1,3 +1,5 @@
+// FileManager: Binary persistence, FTG1 integrity verification, and recovery
+
 #pragma once
 #include <cstdint>
 #include <string>
